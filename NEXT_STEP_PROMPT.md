@@ -1,10 +1,10 @@
 # Prompt for the next session
 
-Open Claude Code in `D:\.Ongoing\HIVE-ERP-Next` and paste everything below the line.
+Open Claude Code in `D:\.Ongoing\HIVE-ERP` and paste everything below the line.
 
 ---
 
-You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an interior design and fit-out company in Bangladesh. The repo is `D:\.Ongoing\HIVE-ERP-Next`, pushed to https://github.com/arafatanam/HIVE-ERP (public, branch `main`). Right now it holds only planning documents. No code has been written yet.
+You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an interior design and fit-out company in Bangladesh. The repo is `D:\.Ongoing\HIVE-ERP`, pushed to https://github.com/arafatanam/HIVE-ERP (public, branch `main`). Right now it holds the planning documents and a copy of HIVE Quant in `reference/hive-quant/`. No ERP code has been written yet.
 
 ## Read these first, in this order
 
@@ -19,12 +19,14 @@ You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an int
    - The client may have edited the board since 9 Dec. Look in the **"Open questions"** group for answers typed over the grey placeholder text. Also read the artifact's comments (`read_all_comments`).
    - **Compare the board with SCOPE_OF_WORK.md**, and list every difference and every answered question for me before you change anything.
    - **The board is public.** Never write server addresses, logins or client money figures onto it. If you write to it, set `shared_live: "public"`, keep each `db_write` to 50 ops or fewer, and pass `ifVersion` for any existing doc.
-3. **HIVE Quant** at `D:\.Ongoing\HIVE-Quant` (https://github.com/arafatanam/HIVE-Quant). It is the existing BOQ tool, written in plain JS with no framework and saved to localStorage. It becomes the ERP's BOQ module.
+3. **HIVE Quant**, copied into this repo at **`reference/hive-quant/`** (a snapshot of HIVE-Quant commit `c3f96a6`; the live tool stays in its own repo, https://github.com/arafatanam/HIVE-Quant, and keeps running until the ERP replaces it). It is the existing BOQ tool, written in plain JS with no framework and saved to localStorage. It becomes the ERP's BOQ module.
+   - **Work only from the copy in this repo.** Don't pull from or edit the HIVE-Quant repo. The copy is read-only source to port: the ERP's BOQ is rewritten in Next.js/TypeScript from it, and it can be opened in a browser (`reference/hive-quant/index.html`) to see how the screens behave. Once the BOQ port is done and matches it, delete `reference/` in its own commit.
+   - The deploy config was left out of the copy, so it can't be deployed by mistake.
    - `js/store.js`: data model and maths (packages, analysis, projects; `vat = round2(sub * p.vat/100)`).
    - `js/app.js`: the screens (Analysis, Projects, Summary, and so on). Users sign in with a PIN, and every change goes to an activity log.
    - `js/exports.js`: the BOQ PDF, summary PDF and BOQ Excel export (`boqPdf`, `summaryPdf`, `boqXlsx`). The client's Excel layout must be kept.
    - `js/seed.js`: sample data.
-   - `graphify-out/GRAPH_REPORT.md` and `graph.json` map that code. Read the report before you open the source. If a map of the new ERP repo would help later, run `/graphify` on it once real code exists.
+   - Before you read the source, run `/graphify` on `reference/hive-quant` to map it. Keep `graphify-out/` out of git; it is already in `.gitignore`. Run it again on the whole repo once real ERP code exists.
 4. **The reference ERP**, Managerium at https://mgm.ibos.io/.
    - The ERP copies its structure, especially the Accounts menu in SCOPE section 9.
    - You cannot type passwords. If you need to see a screen, ask me to sign in in Chrome first.
@@ -110,7 +112,7 @@ You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an int
 
 ## Not done yet (do not assume otherwise)
 
-- The HIVE Quant AIT/VAT and locked-description changes are agreed but **not coded**.
+- The HIVE Quant AIT/VAT and locked-description changes are agreed but **not coded**, neither in HIVE-Quant nor in the copy. Build them into the ERP's BOQ port, not into `reference/`.
 - The narrated walkthrough video (`C:/Users/anama/Videos/HIVE-ERP-Flowchart-Walkthrough.mp4`) describes the **old draft 1** board.
 - The client's accounting software has **not** been reviewed. The Accounts scope is mapped from Managerium's menus only.
-- The old ERPNext version (local folder `D:\.Ongoing\HIVE-ERP`) is abandoned. It was removed from GitHub. Don't use it.
+- An older ERPNext attempt existed. It was deleted from GitHub and from this machine on 9 Dec 2026. Ignore any memory notes about ERPNext, Frappe, WSL benches or `hive_erp`.

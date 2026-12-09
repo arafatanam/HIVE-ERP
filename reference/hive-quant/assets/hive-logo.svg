@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 325.06 61.22" role="img" aria-label="HIVE">
+  <g fill="#444">
+    <polygon points="31.98 27.87 31.98 32.82 4.11 32.82 4.11 61 0 61 0 0 4.11 0 4.11 27.87 31.98 27.87"/>
+    <rect x="40.99" width="5" height="61"/>
+    <rect x=".03" width="5" height="61"/>
+    <rect x="115.08" y=".21" width="4.98" height="61.01"/>
+    <rect x="304.02" y="-16.07" width="4.98" height="37.11" transform="translate(304.02 309) rotate(-90)"/>
+    <rect x="304.02" y="39.95" width="4.98" height="37.11" transform="translate(248 365.02) rotate(-90)"/>
+    <path d="M185.32,0l25.46,61h3.79L239.88,0h-4.67c-.48,0-.91.29-1.09.73l-21.63,51.84L190.96.73c-.18-.44-.61-.73-1.09-.73h-4.55Z"/>
+  </g>
+  <rect fill="#ff931d" x="300.98" y="14.15" width="4.98" height="31.04" transform="translate(273.8 333.14) rotate(-90)"/>
+</svg>

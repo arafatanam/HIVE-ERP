@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env.*
+!.env.example
+*.log
+# client data (Excel reports, exports) never goes in git: the repo is public
+*.xlsx
+*.xls
+*.csv
+graphify-out/

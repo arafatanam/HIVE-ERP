@@ -1,0 +1,91 @@
+// The sidebar: one group per module. Items are custom pages or generic lists (/d/<doctype>).
+import type { ModuleKey } from '@/doctypes/types';
+
+export interface NavItem { label: string; href: string; module: ModuleKey }
+export interface NavGroup { label: string; items: NavItem[] }
+const d = (module: ModuleKey, key: string, label: string): NavItem => ({ module, label, href: `/d/${key}` });
+
+export const NAV: NavGroup[] = [
+  { label: 'Sales', items: [
+    { module: 'sales', label: 'Pipeline', href: '/sales/pipeline' },
+    { module: 'sales', label: 'Sales dashboard', href: '/sales/dashboard' },
+    d('sales', 'lead', 'Leads'),
+    { module: 'sales', label: 'Designers', href: '/sales/designers' },
+    d('sales', 'client_invoice', 'Client bills'),
+    d('sales', 'collection', 'Collections'),
+    d('sales', 'sales_return', 'Sales returns'),
+    d('sales', 'party', 'Clients & suppliers'),
+  ] },
+  { label: 'BOQ', items: [
+    d('boq', 'boq', 'Project BOQs'),
+    d('boq', 'analysis', 'Rate analyses'),
+    d('boq', 'item', 'Items & price list'),
+    d('boq', 'material_category', 'Material categories'),
+    d('boq', 'package', 'Packages'),
+    d('boq', 'unit', 'Units'),
+  ] },
+  { label: 'Bill', items: [d('bill', 'costing', 'Costings')] },
+  { label: 'Projects', items: [
+    d('projects', 'project', 'Projects'),
+    d('projects', 'timeline', 'Timelines (Gantt)'),
+    { module: 'projects', label: 'Task board', href: '/projects/tasks' },
+    d('projects', 'task', 'All tasks'),
+    { module: 'projects', label: 'Weekly report', href: '/projects/weekly-report' },
+  ] },
+  { label: 'Purchase', items: [
+    d('purchase', 'purchase_requisition', 'Requisitions'),
+    d('purchase', 'comparative_statement', 'Comparative statements'),
+    d('purchase', 'purchase_order', 'Purchase orders'),
+    d('purchase', 'po_top_sheet', 'PO top sheets'),
+    d('purchase', 'goods_receipt', 'Goods received'),
+    d('purchase', 'purchase_invoice', 'Supplier bills'),
+    d('purchase', 'supplier_payment', 'Supplier payments'),
+    d('purchase', 'purchase_return', 'Purchase returns'),
+  ] },
+  { label: 'Inventory', items: [
+    { module: 'inventory', label: 'Stock balance', href: '/inventory/stock' },
+    d('inventory', 'store_requisition', 'Store requisitions'),
+    d('inventory', 'store_issue', 'Store issues'),
+    d('inventory', 'stock_transfer', 'Transfers'),
+    d('inventory', 'stock_count', 'Counts & opening stock'),
+    d('inventory', 'gate_pass', 'Gate passes'),
+    d('inventory', 'stock_revaluation', 'Revaluations'),
+    d('inventory', 'store', 'Stores & sites'),
+  ] },
+  { label: 'Accounts', items: [
+    d('accounts', 'voucher', 'Vouchers'),
+    { module: 'accounts', label: 'Reports', href: '/accounts/reports' },
+    d('accounts', 'cheque', 'Cheque register'),
+    { module: 'accounts', label: 'Bank reconciliation', href: '/accounts/reconcile' },
+    d('accounts', 'staff_advance', 'Staff advances'),
+    d('accounts', 'expense_claim', 'Expense claims'),
+    d('accounts', 'budget', 'Budgets'),
+    d('accounts', 'lc', 'Letters of credit'),
+    d('accounts', 'account', 'Chart of accounts'),
+    { module: 'accounts', label: 'Sync with accounting', href: '/accounts/sync' },
+  ] },
+  { label: 'Payroll & HR', items: [
+    d('hr', 'employee', 'Employees'),
+    d('hr', 'attendance', 'Attendance'),
+    { module: 'hr', label: 'Live locations', href: '/hr/location' },
+    d('hr', 'leave_application', 'Leave'),
+    d('hr', 'movement', 'Movement'),
+    d('hr', 'payroll_run', 'Payroll runs'),
+    d('hr', 'employee_loan', 'Advances & loans'),
+    d('hr', 'salary_adjustment', 'Bonus & increments'),
+    d('hr', 'separation', 'Separations'),
+    d('hr', 'holiday', 'Holidays'),
+    d('hr', 'leave_type', 'Leave types'),
+    d('hr', 'department', 'Departments'),
+    d('hr', 'designation', 'Designations'),
+  ] },
+  { label: 'Settings', items: [
+    { module: 'settings', label: 'Company', href: '/settings' },
+    { module: 'settings', label: 'Users', href: '/settings/users' },
+    { module: 'settings', label: 'Roles & permissions', href: '/settings/roles' },
+    { module: 'settings', label: 'Approval chains', href: '/settings/approvals' },
+    { module: 'settings', label: 'API keys', href: '/settings/api' },
+    { module: 'settings', label: 'Import', href: '/settings/import' },
+    { module: 'settings', label: 'Audit log', href: '/settings/audit' },
+  ] },
+];

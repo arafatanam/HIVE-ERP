@@ -2,7 +2,7 @@
 import { UserError, type Ctx, type Doctype, type DocAction } from './types';
 import type { Row } from '@/db';
 import { data, text, float, currency, percent, date, datetime, select, link, phone, email, user, client, project, cashBank, pdate, remarks, PAY_MODES } from './fields';
-import { createDoc, updateFields } from '@/lib/docs';
+import { createDoc, updateFields, compute } from '@/lib/docs';
 import { acct, postGl } from '@/lib/ledger';
 import { D, today, addDays } from '@/lib/util';
 import { company, notify } from '@/lib/core';
@@ -148,6 +148,11 @@ async function recomputeReceived(q: Ctx['q'], projectId: number | null) {
   await q.query(`UPDATE project SET payment_received = (SELECT COALESCE(SUM(total),0) FROM collection WHERE project = $1 AND status = 'Approved') WHERE id = $1`, [projectId]);
 }
 
+/** A new bill or return with no VAT % takes the company's default VAT. */
+async function defaultVat({ q }: Ctx, d: Row, old: Row | null, dt: Doctype) {
+  if (!old && d.vat_pct == null) { d.vat_pct = (await company(q)).vat_pct; compute(dt, d); }
+}
+
 export const clientInvoice: Doctype = {
   key: 'client_invoice', table: 'client_invoice', label: 'Client bill', plural: 'Client bills', module: 'sales', prefix: 'CB', titleField: 'description',
   approval: true, amountField: 'total', projectField: 'project', statuses: ['Draft', 'In approval', 'Approved', 'Rejected', 'Cancelled'],
@@ -164,6 +169,7 @@ export const clientInvoice: Doctype = {
     date('due_date', 'Due date'),
     remarks(),
   ],
+  validate: (ctx, d, old) => defaultVat(ctx, d, old, clientInvoice),
   async onApproved({ q }, d) {
     const v = { doctype: 'client_invoice', id: d.id, no: d.no, date: d.date };
     await postGl(q, v, [
@@ -219,6 +225,7 @@ export const salesReturn: Doctype = {
     currency('vat_amount', 'VAT', { calc: 'amount * vat_pct / 100', readOnly: true }),
     currency('total', 'Total credit', { calc: 'amount + vat_amount', readOnly: true, inList: true }),
   ],
+  validate: (ctx, d, old) => defaultVat(ctx, d, old, salesReturn),
   async onApproved({ q }, d) {
     await postGl(q, { doctype: 'sales_return', id: d.id, no: d.no, date: d.date }, [
       { account: await acct(q, 'revenue'), debit: d.amount, project: d.project, remarks: d.reason },

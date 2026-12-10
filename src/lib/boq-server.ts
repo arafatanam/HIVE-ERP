@@ -60,3 +60,20 @@ export async function storeBoqTotal(q: Q, id: number) {
   if (b) await q.query(`UPDATE boq SET grand_total = $1 WHERE id = $2`, [b.calc.grand.toFixed(2), id]);
   return b;
 }
+
+/** Every analysis as a snapshot, for adding BOQ lines in the editor. */
+export async function allSnaps(q: Q): Promise<AnalysisSnap[]> {
+  const as = await q.query(`SELECT * FROM analysis WHERE status = 'Active' ORDER BY no`);
+  const mats = await q.query(`SELECT parent_id, item, qty, unit FROM analysis_material ORDER BY parent_id, idx`);
+  const lab = await q.query(`SELECT parent_id, name, qty, unit, price FROM analysis_labor ORDER BY parent_id, idx`);
+  return as.map(a => ({
+    id: a.id, code: a.no, title: a.title, basis: Number(a.basis) || 1, unit: a.unit, description: a.description ?? '',
+    ait_pct: Number(a.ait_pct) || 0, vat_pct: Number(a.vat_pct) || 0,
+    materials: mats.filter(m => m.parent_id === a.id).map(m => ({ item: m.item, qty: Number(m.qty) || 0, unit: m.unit })),
+    labor: lab.filter(l => l.parent_id === a.id).map(l => ({ name: l.name ?? '', qty: Number(l.qty) || 0, unit: l.unit, price: Number(l.price) || 0 })),
+  }));
+}
+
+/** The editor's context as plain arrays (Maps don't cross from server to browser). */
+export const ctxToJson = (c: Ctx) => ({ units: [...c.units.values()], items: [...c.items.values()], packages: [...c.packages], analyses: [...c.analyses] });
+export type CtxJson = ReturnType<typeof ctxToJson>;

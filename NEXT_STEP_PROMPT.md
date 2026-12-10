@@ -4,7 +4,9 @@ Open Claude Code in `D:\.Ongoing\HIVE-ERP` and paste everything below the line.
 
 ---
 
-You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an interior design and fit-out company in Bangladesh. The repo is `D:\.Ongoing\HIVE-ERP`, pushed to https://github.com/arafatanam/HIVE-ERP (public, branch `main`). Right now it holds the planning documents and a copy of HIVE Quant in `reference/hive-quant/`. No ERP code has been written yet.
+You are continuing **HIVE ERP**, a web ERP for HIVE Interiors, an interior design and fit-out company in Bangladesh. The repo is `D:\.Ongoing\HIVE-ERP`, pushed to https://github.com/arafatanam/HIVE-ERP (public, branch `main`).
+
+**The first full build is done (Dec 2026).** Every module in SCOPE has working code: Next.js 16 + TypeScript + PostgreSQL (PGlite locally), a doctype framework, an approval engine, general and stock ledgers, the BOQ port with AIT/VAT and PDF/Excel exports, the Bill chain, Gantt timelines with client signatures, tasks, the weekly report, purchase, inventory, accounts with reports and year-end, a sync API, payroll/HR with GPS check-in, and a REST API. `README.md` explains how to run it and how it is built. This phase is **review with the client, fill the gaps, and go live**.
 
 ## Read these first, in this order
 
@@ -75,44 +77,32 @@ You are starting the build of **HIVE ERP**, a web ERP for HIVE Interiors, an int
 
 ## How to work
 
-1. **Start with a briefing for me.** List:
+1. **Get it running and look at it.**
+   - Stop any running dev server, then run `npm install`, `npm run db:setup -- --demo` and `npm run dev`.
+   - The logins are in `.data/seed-logins.txt`. Never print them or paste them anywhere. Ask me to sign in, or create a session for testing.
+   - Run `npm test` and `npm run build`. Both must pass before and after every change.
+2. **Brief me.** Before you change anything, list:
    - what changed on the board;
    - which open questions now have answers;
-   - anything in SCOPE that contradicts the board.
+   - where the code differs from SCOPE or the board.
 
-   Then update `SCOPE_OF_WORK.md` to match, and wait for my OK.
-2. **Then plan before you write code.** Use the brainstorming skill, then writing-plans. Propose:
-   - **Stack details:** Next.js (App Router) + TypeScript + PostgreSQL. Pick the ORM (Prisma or Drizzle), the auth approach, the UI kit and the PDF/Excel libraries, and give one line of why for each.
-   - **Database schema:** sketch it for the common platform (users, roles, permissions, audit log, attachments, the approval engine) and for each module.
-   - **Build order in phases**, each one usable and demoable on its own. Suggested order:
-     1. platform, auth and approvals;
-     2. sales pipeline and dashboard;
-     3. BOQ port with AIT/VAT;
-     4. Bill chain;
-     5. projects, Gantt and tasks, plus the weekly report;
-     6. purchase, POs and top sheet;
-     7. inventory;
-     8. accounts;
-     9. sync API;
-     10. payroll and location app;
-     11. reports, migration, go-live.
-   - **How to bring HIVE Quant's data in:** its localStorage JSON export goes into Postgres.
-3. **Build the phases in order.** Each phase gets:
-   - migrations;
-   - seed data;
-   - tests for any maths: BOQ totals, AIT/VAT, approvals and accounting entries;
-   - a run in the browser to check it works.
-
-   Commit and push to `main` of HIVE-ERP after each finished phase.
+   Then wait for my OK.
+3. **Work in small steps.** Each step gets a test for any maths it touches (money, approvals, ledgers), a check in the browser, and a commit pushed to `main`.
 4. **Rules:**
-   - Money uses Decimal/NUMERIC, never floats. Currency is BDT.
+   - Money uses decimal.js and NUMERIC, never floats. The currency is BDT.
+   - New documents are new doctypes in `src/doctypes/`. Reuse the generic pages and the approval engine; don't write a page per document.
    - Every document keeps its status history and audit log.
-   - Never commit `.env` files, client Excel files or real client data. The repo is public.
+   - Never commit `.env` files, client Excel files, `.data/`, `storage/` or real client data. The repo is public.
    - Keep the UI simple and consistent. The users are office staff, not developers.
 
 ## Not done yet (do not assume otherwise)
 
-- The HIVE Quant AIT/VAT and locked-description changes are agreed but **not coded**, neither in HIVE-Quant nor in the copy. Build them into the ERP's BOQ port, not into `reference/`.
-- The narrated walkthrough video (`C:/Users/anama/Videos/HIVE-ERP-Flowchart-Walkthrough.mp4`) describes the **old draft 1** board.
-- The client's accounting software has **not** been reviewed. The Accounts scope is mapped from Managerium's menus only.
-- An older ERPNext attempt existed. It was deleted from GitHub and from this machine on 9 Dec 2026. Ignore any memory notes about ERPNext, Frappe, WSL benches or `hive_erp`.
+- **Nobody from the client has used it yet.** Screens, labels and approval chains all need their review.
+- **Real data has not been imported.** The importers exist (*Settings → Import*: the HIVE Quant JSON export and CSV for masters such as parties, items, accounts, employees and projects), but they have only been run on sample data.
+- **The weekly report** follows the columns in SCOPE 5.5. It has not been checked against the client's own Excel file.
+- **Sync with the client's accounting software** works only against its own tests. Nobody has reviewed that software, and whether it has an API is still open question 6.
+- **Location tracking** is on the web: the `/m` page and `POST /api/mobile/...`. There is no Android app, no background tracking when the browser is closed, no selfie at check-in and no fingerprint-machine import.
+- **No email or SMS.** Notifications show only inside the app.
+- **No deployment yet.** Choose hosting and PostgreSQL, set `DATABASE_URL` and `STORAGE_DIR`, and set up backups.
+- `reference/hive-quant/` is still there. Delete it in its own commit once the client agrees the BOQ module matches HIVE Quant.
+- An older ERPNext attempt existed. It was deleted on 9 Dec 2026. Ignore any memory notes about ERPNext, Frappe, WSL benches or `hive_erp`.

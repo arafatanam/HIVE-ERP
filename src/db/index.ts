@@ -24,6 +24,7 @@ function wrap(run: (sql: string, params?: unknown[]) => Promise<Row[]>, exec: (s
 
 async function makePglite(dir?: string): Promise<DB> {
   const { PGlite } = await import('@electric-sql/pglite');
+  if (dir) (await import('node:fs')).mkdirSync(dir, { recursive: true });
   const pg: PGliteT = new PGlite({
     dataDir: dir,
     parsers: { [DATE]: (v: string) => v, [TS]: isoTs, [TSZ]: isoTs, [INT8]: (v: string) => Number(v) },

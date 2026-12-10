@@ -3,16 +3,42 @@ import type { Doctype, FieldDef } from '@/doctypes/types';
 import { D, round2 } from './util';
 
 type Row = Record<string, any>;
-const calcCache = new Map<string, (r: Row) => number>();
-/** Evaluate a formula like "qty * rate" or "(rate + ait) * vat_pct / 100" over a row's numbers. */
+type Fn = (r: Row) => number;
+const calcCache = new Map<string, Fn>();
+
+/** Compile "qty * rate" or "(rate + ait) * vat_pct / 100" into closures. No eval: Cloudflare Workers forbid it.
+ *  Grammar: sum = product (('+'|'-') product)*; product = unary (('*'|'/') unary)*; unary = '-' unary | number | name | '(' sum ')'. */
+function compile(expr: string): Fn {
+  const toks = expr.match(/\d+(?:\.\d+)?|[a-z_][a-z0-9_]*|\S/gi) ?? [];
+  let i = 0;
+  const bad = (): never => { throw new Error(`Bad formula: ${expr}`); };
+  const unary = (): Fn => {
+    const t = toks[i++];
+    if (t === '-') { const a = unary(); return r => -a(r); }
+    if (t === '(') { const a = sum(); if (toks[i++] !== ')') bad(); return a; }
+    if (t !== undefined && /^\d/.test(t)) { const n = Number(t); return () => n; }
+    if (t !== undefined && /^[a-z_]/i.test(t)) return r => +r[t] || 0;
+    return bad();
+  };
+  const product = (): Fn => {
+    let a = unary();
+    while (toks[i] === '*' || toks[i] === '/') { const op = toks[i++], l = a, b = unary(); a = op === '*' ? r => l(r) * b(r) : r => l(r) / b(r); }
+    return a;
+  };
+  const sum = (): Fn => {
+    let a = product();
+    while (toks[i] === '+' || toks[i] === '-') { const op = toks[i++], l = a, b = product(); a = op === '+' ? r => l(r) + b(r) : r => l(r) - b(r); }
+    return a;
+  };
+  const fn = sum();
+  if (i !== toks.length) bad();
+  return fn;
+}
+
+/** Evaluate a formula over a row's numbers; missing or blank fields count as 0, and x/0 gives 0. */
 export function evalCalc(expr: string, row: Row): number {
   let fn = calcCache.get(expr);
-  if (!fn) {
-    if (!/^[\w\s+\-*/().]*$/.test(expr)) throw new Error(`Bad formula: ${expr}`);
-    const body = expr.replace(/\b([a-z_][a-z0-9_]*)\b/g, (_, k) => `(+r.${k}||0)`);
-    fn = new Function('r', `return (${body});`) as (r: Row) => number;
-    calcCache.set(expr, fn);
-  }
+  if (!fn) { fn = compile(expr); calcCache.set(expr, fn); }
   const v = fn(row);
   return Number.isFinite(v) ? v : 0;
 }

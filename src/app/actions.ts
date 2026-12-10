@@ -2,9 +2,6 @@
 // Server actions shared by the generic pages: sign in/out, save, act, delete, comment, attach, notifications.
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
 import { db, type Row } from '@/db';
 import { ready } from '@/lib/boot';
 import { startSession, endSession, verifyPassword, requireUser, can } from '@/lib/auth';
@@ -72,7 +69,6 @@ export async function addComment(dtKey: string, id: number, form: FormData) {
   revalidatePath(`/d/${dtKey}/${id}`);
 }
 
-const STORAGE = () => process.env.STORAGE_DIR || 'storage';
 const MAX = 15 * 1024 * 1024;
 
 export async function attachFile(dtKey: string, id: number, form: FormData) {
@@ -80,13 +76,9 @@ export async function attachFile(dtKey: string, id: number, form: FormData) {
   if (!(f instanceof File) || !f.size) return;
   if (f.size > MAX) throw new Error('Files up to 15 MB.');
   const { me, q } = await guard(dtKey, id);
-  const dir = join(/*turbopackIgnore: true*/ STORAGE(), dtKey);
-  await mkdir(dir, { recursive: true });
-  const safe = f.name.replace(/[^\w.\- ]+/g, '_').slice(-120);
-  const rel = join(dtKey, `${id}-${randomBytes(6).toString('hex')}-${safe}`);
-  await writeFile(join(STORAGE(), rel), Buffer.from(await f.arrayBuffer()));
-  await q.query(`INSERT INTO attachments (doctype, doc_id, file_name, path, mime, size, user_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [dtKey, id, f.name, rel, f.type || null, f.size, me.id]);
+  // shortcut: files are kept in Postgres (bytea, 15 MB cap each); move them to R2 if attachments grow past a few GB.
+  await q.query(`INSERT INTO attachments (doctype, doc_id, file_name, data, mime, size, user_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [dtKey, id, f.name.slice(-200), new Uint8Array(await f.arrayBuffer()), f.type || null, f.size, me.id]);
   revalidatePath(`/d/${dtKey}/${id}`);
 }
 

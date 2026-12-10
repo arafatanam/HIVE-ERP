@@ -10,10 +10,14 @@
     "db:setup": "tsx scripts/setup.ts",
     "db:reset": "tsx scripts/setup.ts --reset",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@opennextjs/cloudflare": "^1.20.20",
     "decimal.js": "^10.6.0",
     "exceljs": "^4.4.0",
     "jspdf": "^4.2.1",
@@ -25,12 +29,14 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite-socket": "^0.3.3",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tsx": "^4.23.15",
     "typescript": "~5.9",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   }
 }

@@ -10,7 +10,7 @@ export default async function SidePanel({ q, dt, id, approval }: { q: Q; dt: str
      WHERE a.doctype = $1 AND a.doc_id = $2 ORDER BY a.id`, [dt, id]);
   const req = approval ? await openRequest(q, dt, id) : null;
   const comments = await q.query(`SELECT c.*, u.full_name FROM comments c LEFT JOIN users u ON u.id = c.user_id WHERE doctype = $1 AND doc_id = $2 ORDER BY c.id`, [dt, id]);
-  const files = await q.query(`SELECT a.*, u.full_name FROM attachments a LEFT JOIN users u ON u.id = a.user_id WHERE doctype = $1 AND doc_id = $2 ORDER BY a.id`, [dt, id]);
+  const files = await q.query(`SELECT a.id, a.file_name, a.mime, a.size, a.user_id, a.at, u.full_name FROM attachments a LEFT JOIN users u ON u.id = a.user_id WHERE doctype = $1 AND doc_id = $2 ORDER BY a.id`, [dt, id]);
   const hist = await q.query(`SELECT l.*, u.full_name FROM audit_log l LEFT JOIN users u ON u.id = l.user_id WHERE doctype = $1 AND doc_id = $2 ORDER BY l.id DESC LIMIT 40`, [dt, id]);
   const versions = await q.query(`SELECT v.id, v.version, v.label, v.at, u.full_name FROM doc_versions v LEFT JOIN users u ON u.id = v.user_id WHERE doctype = $1 AND doc_id = $2 ORDER BY version DESC`, [dt, id]);
   return (

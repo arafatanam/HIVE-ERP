@@ -65,9 +65,10 @@ export async function loadUser(id: number): Promise<SessionUser | null> {
 }
 
 export const currentUser = cache(async (): Promise<SessionUser | null> => {
-  await ready();
+  // Cookies first: that marks the page dynamic, so `next build` never opens the database while prerendering.
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
+  await ready();
   const s = await (await db()).one(`SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()`, [sha256(t)]);
   return s ? loadUser(s.user_id) : null;
 });

@@ -11,6 +11,7 @@ import { createDoc, runAction } from '@/lib/docs';
 import { weeklyReport } from '@/lib/weekly';
 import { boqXlsx, boqPdf, summaryPdf } from '@/lib/boq-export';
 import { today } from '@/lib/util';
+import { evalCalc } from '@/lib/calc';
 
 let q: DB;
 beforeAll(async () => {
@@ -28,6 +29,27 @@ describe('demo data', () => {
     const w = await weeklyReport(q);
     expect(w.groups.find(g => g.key === 'Running')!.rows.length).toBe(1);
     expect(w.upcoming.length).toBe(3);
+  });
+});
+
+describe('formulas', () => {
+  it('follow precedence, treat blanks as 0 and reject anything else', () => {
+    expect(evalCalc('(rate + ait) * vat_pct / 100', { rate: '100', ait: 5, vat_pct: '10' })).toBeCloseTo(10.5);
+    expect(evalCalc('a - b - c', { a: 10, b: 3, c: 2 })).toBe(5);
+    expect(evalCalc('-a * 2 + 1', { a: 3 })).toBe(-5);
+    expect(evalCalc('qty * rate', { qty: '' })).toBe(0);
+    expect(evalCalc('a / b', { a: 1, b: 0 })).toBe(0);
+    expect(() => evalCalc('a; alert(1)', {})).toThrow(/Bad formula/);
+    expect(() => evalCalc('(a + b', {})).toThrow(/Bad formula/);
+  });
+});
+
+describe('attachments', () => {
+  it('keep file bytes in the database', async () => {
+    const bytes = new Uint8Array([0, 1, 2, 250, 255]);
+    const r = await q.one(`INSERT INTO attachments (doctype, doc_id, file_name, data, size) VALUES ('party', 1, 'x.bin', $1, 5) RETURNING id`, [bytes]);
+    const back = (await q.one(`SELECT data FROM attachments WHERE id = $1`, [r!.id]))!.data;
+    expect([...back]).toEqual([...bytes]);
   });
 });
 

@@ -6,7 +6,7 @@ Open Claude Code in `D:\.Ongoing\HIVE-ERP` and paste everything below the line.
 
 You are continuing **HIVE ERP**, a web ERP for HIVE Interiors, an interior design and fit-out company in Bangladesh. The repo is `D:\.Ongoing\HIVE-ERP`, pushed to https://github.com/arafatanam/HIVE-ERP (public, branch `main`).
 
-**The first full build is done (Dec 2026).** Every module in SCOPE has working code: Next.js 16 + TypeScript + PostgreSQL (PGlite locally), a doctype framework, an approval engine, general and stock ledgers, the BOQ port with AIT/VAT and PDF/Excel exports, the Bill chain, Gantt timelines with client signatures, tasks, the weekly report, purchase, inventory, accounts with reports and year-end, a sync API, payroll/HR with GPS check-in, and a REST API. `README.md` explains how to run it and how it is built. This phase is **review with the client, fill the gaps, and go live**.
+**The first full build is done (Dec 2026).** Every module in SCOPE has working code: Next.js 16 + TypeScript + PostgreSQL (PGlite locally), a doctype framework, an approval engine, general and stock ledgers, the BOQ port with AIT/VAT and PDF/Excel exports, the Bill chain, Gantt timelines with client signatures, tasks, the weekly report, purchase, inventory, accounts with reports and year-end, a sync API, payroll/HR with GPS check-in, and a REST API. It is hosted on **Cloudflare Workers** at https://hive-erp.arafatanam.workers.dev (OpenNext build, `npm run deploy`), but **no production database is connected yet**. `README.md` is the full technical reference: architecture, database layer, doctype framework, approvals, ledgers, API and the Cloudflare setup. A code map is in `graphify-out/`, which is git-ignored; rebuild it with `/graphify .` if it's missing. This phase is **connect the database, review with the client, fill the gaps, and go live**.
 
 ## Read these first, in this order
 
@@ -77,10 +77,15 @@ You are continuing **HIVE ERP**, a web ERP for HIVE Interiors, an interior desig
 
 ## How to work
 
+0. **Connect production (ask me first).** Follow README §10 *Connecting the database*.
+   - I create the PostgreSQL database (Neon or Supabase) and run the commands that contain the connection string myself. Never ask me to paste it into chat.
+   - You then add the Hyperdrive id to `wrangler.jsonc` and run `npm run deploy`.
+   - Ask whether I have connected the GitHub repo to Cloudflare *Workers Builds*, so that every push to `main` deploys.
 1. **Get it running and look at it.**
    - Stop any running dev server, then run `npm install`, `npm run db:setup -- --demo` and `npm run dev`.
    - The logins are in `.data/seed-logins.txt`. Never print them or paste them anywhere. Ask me to sign in, or create a session for testing.
-   - Run `npm test` and `npm run build`. Both must pass before and after every change.
+   - Run `npm test`, `npm run build` and `npm run cf:build`. All three must pass before and after every change.
+   - Code must also run on Cloudflare Workers (README §10 *Workers runtime rules*): no `eval`/`new Function`, no filesystem writes, no module-level sockets, and the bundle stays under 3 MB gzip.
 2. **Brief me.** Before you change anything, list:
    - what changed on the board;
    - which open questions now have answers;
@@ -92,7 +97,7 @@ You are continuing **HIVE ERP**, a web ERP for HIVE Interiors, an interior desig
    - Money uses decimal.js and NUMERIC, never floats. The currency is BDT.
    - New documents are new doctypes in `src/doctypes/`. Reuse the generic pages and the approval engine; don't write a page per document.
    - Every document keeps its status history and audit log.
-   - Never commit `.env` files, client Excel files, `.data/`, `storage/` or real client data. The repo is public.
+   - Never commit `.env*` or `.dev.vars` files, client Excel files, `.data/`, `.open-next/`, `graphify-out/`, connection strings or real client data. The repo is public.
    - Keep the UI simple and consistent. The users are office staff, not developers.
 
 ## Not done yet (do not assume otherwise)
@@ -103,6 +108,8 @@ You are continuing **HIVE ERP**, a web ERP for HIVE Interiors, an interior desig
 - **Sync with the client's accounting software** works only against its own tests. Nobody has reviewed that software, and whether it has an API is still open question 6.
 - **Location tracking** is on the web: the `/m` page and `POST /api/mobile/...`. There is no Android app, no background tracking when the browser is closed, no selfie at check-in and no fingerprint-machine import.
 - **No email or SMS.** Notifications show only inside the app.
-- **No deployment yet.** Choose hosting and PostgreSQL, set `DATABASE_URL` and `STORAGE_DIR`, and set up backups.
+- **The live Worker has no database.** Connecting it is step 0 above. Backups come from the Postgres provider; switch them on and check that a restore works.
+- **Reminders only run when someone loads a page.** A Cloudflare Cron Trigger would make them run on time.
+- **Attachments are stored in Postgres** (bytea, 15 MB each). Move them to R2 if they grow past a few GB.
 - `reference/hive-quant/` is still there. Delete it in its own commit once the client agrees the BOQ module matches HIVE Quant.
 - An older ERPNext attempt existed. It was deleted on 9 Dec 2026. Ignore any memory notes about ERPNext, Frappe, WSL benches or `hive_erp`.

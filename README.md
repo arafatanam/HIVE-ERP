@@ -409,7 +409,9 @@ The Worker needs a PostgreSQL that it can reach over the internet. Neon or Supab
 DATABASE_URL="postgres://USER:PASSWORD@HOST/DB?sslmode=require" npm run db:setup
 
 # 2. Give Cloudflare the connection (Hyperdrive pools connections near the Worker):
-npx wrangler hyperdrive create hive-erp-db --connection-string="postgres://USER:PASSWORD@HOST/DB?sslmode=require"
+npx wrangler hyperdrive create hive-erp-db --caching-disabled true --connection-string="postgres://USER:PASSWORD@HOST/DB?sslmode=require"
+#    --caching-disabled matters: Hyperdrive caches reads by default, so a saved change would not show for up to a minute.
+#    An existing config: npx wrangler hyperdrive update <id> --caching-disabled true
 #    then add the printed id to wrangler.jsonc:
 #    "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<id>" }]
 

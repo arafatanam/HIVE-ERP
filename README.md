@@ -108,7 +108,8 @@ npm install
 npm run db:setup              # schema, chart of accounts, roles, approval chains, user "admin"
 npm run db:setup -- --demo    # optional: HIVE Quant samples, one user per role, leads, a running project
 npm run db:setup -- --sample  # optional, for a shared test site: the demo data plus clients, suppliers, leads at every
-                              # stage and projects in every status; only admin can sign in, and admin gets every role
+                              # stage, projects in every status, and bills, collections and head-office costs over the
+                              # last months (overhead fund history); only admin can sign in, and admin gets every role
 npm run dev                   # http://localhost:3000
 ```
 
@@ -137,7 +138,7 @@ npm run dev                   # http://localhost:3000
 | `CF_BUILD` | set by `open-next.config.ts` | Switches `next.config.ts` to the Cloudflare bundling mode. Do not set it by hand. |
 
 Business settings live in the `settings` table (JSONB, key → value) and are edited in *Settings*:
-- `company`: name, address, `vat_pct` (default 10), `ait_pct`, fiscal year start month (7 = July), office coordinates and radius, `work_start` and `grace_minutes`, weekend days, `ping_minutes`, `cs_threshold` (comparative statement required above this amount), `auto_top_sheet`.
+- `company`: name, address, `vat_pct` (default 10), `ait_pct`, fiscal year start month (7 = July), office coordinates and radius, `work_start` and `grace_minutes`, weekend days, `ping_minutes`, `cs_threshold` (comparative statement required above this amount), `auto_top_sheet`, `overhead_pct` (share of every collection put into the overhead fund, default 10).
 - `account_roles`: maps ledger roles to accounts (§8.2).
 - `sync`: webhook URL, secret, on/off.
 - `closed_years`
@@ -341,7 +342,7 @@ Postings by document, on approval:
 | Document | GL accounts (roles) | Stock |
 |---|---|---|
 | client_invoice | Dr receivable / Cr revenue, vat_output | |
-| collection | Dr the chosen cash/bank account, ait_receivable, vat_output (VAT deducted at source) / Cr receivable | |
+| collection | Dr the chosen cash/bank account, ait_receivable, vat_output (VAT deducted at source) / Cr receivable. Also freezes `overhead_pct` and `overhead_amount` (amount received × %) on the collection | |
 | sales_return | Dr revenue, vat_output / Cr receivable | |
 | goods_receipt | Dr inventory (stock items), project_material (services) / Cr srnb | in |
 | purchase_invoice | Dr srnb (against a GRN) or project_material, vat_input / Cr payable, ait_payable | |
@@ -375,8 +376,9 @@ Postings by document, on approval:
 | **Projects** | `/d/project`, `/projects/timeline/[id]`, `/projects/tasks`, `/projects/weekly-report` | `timeline`: work items with planned and actual dates. `Gantt.tsx` draws days, months and project day numbers, with planned, actual, late and early bars and the signed baseline. The client signs on a canvas or by upload, and must sign again after any change; there is a print view at `?print=1`. Tasks: drag-and-drop board, calendar, late and not-started lists. Weekly report (`lib/weekly.ts`): groups Completed, Ready to hand over, Running, Starting soon, Hold, plus Potential and Up-coming; exports to Excel at `/api/reports/weekly`. |
 | **Purchase** | `/d/purchase_requisition` … | Requisition → comparative statement (above `cs_threshold`) → many POs per project → goods receipt → purchase invoice → supplier payment, plus returns. The **PO top sheet** collects a project's POs, is created automatically (`auto_top_sheet`), and has its own chain. |
 | **Inventory** | `/inventory/stock`, `/d/store_*` | Stores (office, warehouse and site stores, with coordinates). Store requisition, issue, transfer, count, gate pass and revaluation, all on the stock ledger. |
-| **Accounts** | `/accounts/reports`, `/accounts/reconcile`, `/accounts/year-end`, `/accounts/sync` | `lib/reports.ts` + `lib/account-reports.ts`: trial balance, P&L, balance sheet, cash flow (direct method), general / party ledger, day / cash / bank book, receivable and payable ageing (FIFO), project P&L, budget vs actual, VAT and tax summary. Each one exports to Excel at `/api/reports/accounts/[r]`. **Reconcile** marks bank lines as cleared. **Year-end** posts `YE-<year>` (income and expense to retained earnings) and adds the year to `closed_years`. The fiscal year starts in July. |
+| **Accounts** | `/accounts/reports`, `/accounts/reconcile`, `/accounts/year-end`, `/accounts/sync` | `lib/reports.ts` + `lib/account-reports.ts`: trial balance, P&L, balance sheet, cash flow (direct method), general / party ledger, day / cash / bank book, receivable and payable ageing (FIFO), project P&L, budget vs actual, VAT and tax summary. Each one exports to Excel at `/api/reports/accounts/[r]`. **Overhead fund** (`/accounts/overhead`, `lib/overhead.ts`): balance (collections' frozen share minus expenses with no project), the last 12 months in and out, and a 6-month projection from approved bills not yet collected (by due date; overdue counts as this month) plus active projects' unbilled value (at the next bill date). **Reconcile** marks bank lines as cleared. **Year-end** posts `YE-<year>` (income and expense to retained earnings) and adds the year to `closed_years`. The fiscal year starts in July. |
 | **HR / payroll** | `/d/employee`, `/d/payroll_run`, `/hr/location`, `/me`, `/m` | Leave, movement, attendance, loans, salary adjustments, separation. `lib/payroll.ts` calculates the month from attendance, working days and holidays. **Location** (`lib/location.ts`): check-in and check-out with GPS, matched to the nearest site within its radius (office, stores, project sites). The record is Late after `work_start` + grace. While tracking is on, consent is given and the person is on duty, the browser sends a ping every `ping_minutes`. `/hr/location` shows the day's route as OpenStreetMap links. |
+| **Dashboard** | `/` | KPIs, cash in and out by month (6 or 12 months; a month links to its cash flow), the overhead fund and its next months, the sales pipeline, receivable ageing, approvals waiting by type, and each active project's received-of-value, spent-of-budget and work-done meters, with late projects flagged. Charts are plain HTML (`components/Charts.tsx`), no chart library. |
 | **Settings** | `/settings/*` | Company, account roles, users (roles, own-projects-only, employee link), role × module × action matrix, approval chain editor, API keys (shown once), import (HIVE Quant JSON export via `lib/quant-import.ts`; CSV for masters via `lib/csv-import.ts`, one savepoint per row with a per-row error report), audit log. |
 
 **Files.** Attachments are stored in `attachments.data` (`bytea`, 15 MB each). They are served by `/api/files/[id]`, which checks the document's module permission and `assertCanSee`, and sends `X-Content-Type-Options: nosniff`. They are shown inline only when they are images or PDFs.
@@ -503,6 +505,8 @@ After code changes, run `/graphify . --update` (it re-extracts only changed file
 
 - `npm test` runs Vitest against a fresh in-memory PGlite per file (`tests/helpers.ts`: `freshDb()`, `as(q, name, roles)`):
   - `flow.test.ts`: the BOQ port, which matches HIVE Quant's grand totals for every sample project and checks the AIT/VAT rules; purchase to accounts, end to end (requisition → approvals with an edit restart → PO → top sheet → GRN → bill → payment, with the ledgers checked); payroll, with and without attendance and loans.
+  - `overhead.test.ts`: the fund takes the set % of each collection, keeps it when the % changes, nets head-office spend, and projects from open bills and unbilled work.
+  - `sample.test.ts`: the `--sample` data (one active login, every status, fund history that leaves project totals unchanged).
   - `more.test.ts`: demo seeding; the weekly report; CSV parsing and import; the formula parser; attachments stored as bytea; inbound sync (idempotent); trial balance, P&L and balance sheet staying balanced; ageing; every account report building; location check-in and geofence; BOQ PDF and XLSX output.
 - `npm run typecheck` and `npm run build` must pass before every commit.
 - A smoke test of every page (all lists, new forms, two documents per doctype, prints, exports) was run against both `next start` and the local Worker. It isn't kept in the repo. To repeat it:
@@ -535,7 +539,8 @@ After code changes, run `/graphify . --update` (it re-extracts only changed file
 ## 15. Known gaps
 
 - **No client review yet**, and no real data imported. The importers have only been run on sample data.
-- **The live Worker has no database yet.** Do §10 *Connecting the database* first.
+- **The live test site** runs on Neon through Hyperdrive with `--sample` data and a single admin login. Change that password, and the Neon password, before real data goes in.
+- **Overhead fund:** money out is every expense posted with no project, counted from the fund's first month; there is no separate "paid from the fund" flag yet. The projection treats project value and bill totals alike (VAT included either way).
 - **Weekly report:** built from SCOPE 5.5 and not yet checked against the client's own Excel file.
 - **Accounting-software sync:** tested only against itself; the real system is unknown (open question 6).
 - **Location tracking** works in the browser only. There is no Android app, no background tracking, no selfie at check-in and no fingerprint-machine import.

@@ -55,6 +55,7 @@ export const NAV: NavGroup[] = [
   { label: 'Accounts', items: [
     d('accounts', 'voucher', 'Vouchers'),
     { module: 'accounts', label: 'Reports', href: '/accounts/reports' },
+    { module: 'accounts', label: 'Overhead fund', href: '/accounts/overhead' },
     d('accounts', 'cheque', 'Cheque register'),
     { module: 'accounts', label: 'Bank reconciliation', href: '/accounts/reconcile' },
     d('accounts', 'staff_advance', 'Staff advances'),

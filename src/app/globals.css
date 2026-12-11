@@ -298,6 +298,7 @@ label .ro { margin-top: 2px; }
 .filters input[type=search] { flex: 1 1 260px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .kpis .card { display: block; color: inherit; }
+.kpis .card.dark { color: var(--bg); }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1000px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
@@ -367,3 +368,41 @@ label .ro { margin-top: 2px; }
 .signin-card input { letter-spacing: normal; font-size: 15px; text-align: left; }
 .print-only { display: none; }
 @media print { .print-only { display: block; } .sheet { break-inside: auto; box-shadow: none; } }
+
+/* Charts (components/Charts.tsx) */
+.viz { padding: 14px 16px 12px; }
+.viz-top { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center; margin-bottom: 12px; min-height: 30px; }
+.viz-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--ink2); }
+.viz-legend i, .viz-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.seg { display: inline-flex; gap: 2px; background: var(--sand); border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin-left: auto; }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; cursor: pointer; color: var(--mute); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.viz-plot { position: relative; margin-left: 46px; }
+.viz-grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.viz-grid span { position: absolute; right: calc(100% + 8px); top: -8px; font-size: 11px; color: var(--mute); white-space: nowrap; }
+.viz-cols { position: absolute; inset: 0; display: flex; gap: 4px; }
+.viz-col { flex: 1; position: relative; display: flex; align-items: flex-end; justify-content: center; border-radius: 6px; outline-offset: 2px; text-decoration: none; }
+.viz-col:hover, .viz-col:focus-visible { background: rgba(22, 16, 12, .04); }
+.viz-bars { display: flex; gap: 2px; align-items: flex-end; height: 100%; width: min(100%, 44px); }
+.viz-bars i { flex: 1; border-radius: 4px 4px 0 0; min-height: 0; transition: height .5s var(--ease); }
+.viz-x { display: flex; gap: 4px; margin: 6px 0 0 46px; }
+.viz-x span { flex: 1; text-align: center; font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; }
+.viz-tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 5; min-width: 190px; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 9px 11px; font-size: 12.5px; box-shadow: 0 8px 24px rgba(22, 16, 12, .2); pointer-events: none; }
+.viz-tip.left { left: auto; right: 50%; }
+.viz-tip b { display: block; margin-bottom: 4px; font-weight: 600; }
+.viz-tip div { display: flex; align-items: center; gap: 0; }
+.viz-tip div span { margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.viz-plot .viz-col:first-child .viz-tip, .viz-plot .viz-col:nth-child(2) .viz-tip { left: 0; right: auto; }
+.hbars { display: grid; gap: 4px; padding: 12px 16px; }
+.hb-row { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; font-size: 13.5px; color: inherit; text-decoration: none; }
+a.hb-row:hover, a.hb-row:focus-visible { background: var(--sand); }
+.hb-label small { display: block; font-size: 11.5px; color: var(--mute); }
+.hb-track, .meter-track { height: 10px; background: var(--sand); border-radius: 5px; overflow: hidden; }
+.hb-track i, .meter-track i { display: block; height: 100%; border-radius: 5px; transition: width .6s var(--ease); }
+.hb-val { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink2); min-width: 72px; text-align: right; }
+.meter { display: grid; grid-template-columns: minmax(60px, 1fr) 38px; gap: 8px; align-items: center; min-width: 110px; }
+.meter small { font-size: 12px; color: var(--mute); text-align: right; }
+.hero-num { font-size: clamp(28px, 3.4vw, 40px); font-weight: 600; letter-spacing: -.02em; }
+.dash { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+.dash .span2 { grid-column: span 2; }
+@media (max-width: 1100px) { .dash { grid-template-columns: minmax(0, 1fr); } .dash .span2 { grid-column: auto; } }

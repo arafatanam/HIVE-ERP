@@ -22,7 +22,7 @@ function useRun() {
 const COMPANY_FIELDS: [string, string, string?][] = [
   ['company', 'Company name'], ['email', 'Email'], ['phone', 'Phone'], ['address', 'Address'], ['currency', 'Currency'],
   ['fiscal_year_start_month', 'Financial year starts in month (1–12)', 'number'], ['vat_pct', 'Default VAT %', 'number'], ['ait_pct', 'Default AIT %', 'number'],
-  ['cs_threshold', 'Comparative statement needed above (BDT)', 'number'], ['work_start', 'Office starts (HH:MM)'], ['grace_minutes', 'Late after (minutes of grace)', 'number'],
+  ['cs_threshold', 'Comparative statement needed above (BDT)', 'number'], ['overhead_pct', 'Overhead fund: % of every collection', 'number'], ['work_start', 'Office starts (HH:MM)'], ['grace_minutes', 'Late after (minutes of grace)', 'number'],
   ['weekend', 'Weekend days (0 = Sunday … 5 = Friday, 6 = Saturday; comma-separated)'], ['ping_minutes', 'On-duty location every (minutes)', 'number'],
   ['office_lat', 'Office latitude', 'number'], ['office_lng', 'Office longitude', 'number'], ['office_radius_m', 'Office check-in radius (m)', 'number'],
 ];

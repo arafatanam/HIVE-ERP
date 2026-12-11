@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { freshDb } from './helpers';
-import { seedSample } from '@/lib/demo';
+import { seedSample, seedFundSample } from '@/lib/demo';
+import { overheadFund } from '@/lib/overhead';
 import { ROLES } from '@/db/seed';
 
 describe('sample data for a shared test site', () => {
@@ -19,5 +20,15 @@ describe('sample data for a shared test site', () => {
     const leads = (await q.query(`SELECT DISTINCT status FROM lead`)).map(r => r.status);
     for (const s of ['Lead', 'Accept', 'Meeting', 'Design', 'BOQ', 'Loss']) expect(leads).toContain(s);
     expect((await q.tx(t => seedSample(t, { SEED, SEED_UNITS, SEED_PROJECTS }))).skipped).toBe(true);
-  }, 60_000);
+
+    // Fund history: received money is now backed by collections, without changing any project's total.
+    const before = await q.query(`SELECT id, payment_received FROM project ORDER BY id`);
+    expect((await q.tx(t => seedFundSample(t))).skipped).toBe(false);
+    expect(await q.query(`SELECT id, payment_received FROM project ORDER BY id`)).toEqual(before);
+    const f = await overheadFund(q);
+    expect(f.totalIn).toBeGreaterThan(0);
+    expect(f.totalOut).toBeGreaterThan(0);
+    expect(f.monthly.filter(m => m.in > 0).length).toBeGreaterThan(2);
+    expect((await q.tx(t => seedFundSample(t))).skipped).toBe(true);
+  }, 120_000);
 });

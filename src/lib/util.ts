@@ -63,3 +63,20 @@ export function takaWords(x: unknown) {
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 export const titleCase = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+/** '2026-12' → 'Dec', or 'December 2026' when long. */
+export const monthName = (m: string, long = false) => new Date(`${m}-01T00:00:00Z`).toLocaleString('en-GB', { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined, timeZone: 'UTC' });
+/** The n months ending at 'YYYY-MM', oldest first. */
+export function monthsBack(end: string, n: number) {
+  const [y, m] = end.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7));
+}
+/** Chart colours, validated categorical order: blue, orange, aqua. */
+export const SERIES = ['#257de0', '#f47230', '#00b894'];
+/** ৳ in thousand / lakh / crore, for axis ticks and tight labels. */
+export function short(v: number) {
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  if (a >= 1e7) return `${s}৳${+(a / 1e7).toFixed(a >= 1e8 ? 0 : 1)}Cr`;
+  if (a >= 1e5) return `${s}৳${+(a / 1e5).toFixed(a >= 1e6 ? 0 : 1)}L`;
+  if (a >= 1e3) return `${s}৳${+(a / 1e3).toFixed(0)}K`;
+  return `${s}৳${Math.round(a)}`;
+}

@@ -134,3 +134,50 @@ export async function seedSample(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SE
   await proj('Hold', { name: 'Orchid Restaurant, Gulshan', client: c.orchid, project_value: 5600000, estimated_cost: 4300000, start_date: addDays(today(), -50), completion_date: addDays(today(), 60), scope_of_work: 'Restaurant interior, kitchen exhaust, furniture', observations: 'On hold: the client is waiting for a trade licence' }, [['Civil', 60], ['Exhaust', 20]], 1500000);
   return { skipped: false };
 }
+
+/** Sample client bills, collections and head-office costs over the last months, so the overhead fund
+ *  and the dashboard charts have history. Runs once: skipped when a collection already fed the fund. */
+export async function seedFundSample(q: Q) {
+  if (await q.one(`SELECT 1 FROM collection WHERE overhead_amount > 0 LIMIT 1`)) return { skipped: true };
+  const admin = (await q.one(`SELECT id, full_name FROM users WHERE 'Administrator' = ANY(roles) ORDER BY id LIMIT 1`))!;
+  const ctx: Ctx = { q, user: { id: admin.id, full_name: admin.full_name, roles: ROLES.map(x => x.name), admin: true } };
+  const vctx = { ...ctx, viewer: { ...ctx.user } };
+  const approve = async (dt: string, id: number) => {
+    await runAction(vctx, dt, id, '_submit');
+    for (let i = 0; i < 8 && (await q.one(`SELECT status FROM ${dt} WHERE id = $1`, [id]))!.status === 'In approval'; i++) await runAction(vctx, dt, id, '_approve');
+  };
+  const acc = async (no: string) => (await q.one(`SELECT id FROM account WHERE no = $1`, [no]))!.id as number;
+  const bank = (await q.one(`SELECT id FROM account WHERE sub_type = 'Bank' AND NOT is_group ORDER BY id LIMIT 1`))!.id;
+
+  // Each project with money received gets one bill (received plus a part still owed) and the received money
+  // in two or three collections over past months; approving them sets payment_received back to the same total.
+  // Only the part of payment_received that no approved collection explains yet (the sample projects set it directly).
+  const projects = await q.query(`SELECT * FROM (SELECT id, client, name, project_value,
+      payment_received - COALESCE((SELECT SUM(c.total) FROM collection c WHERE c.project = p.id AND c.status = 'Approved'), 0) AS missing
+    FROM project p) x WHERE missing > 0 ORDER BY id`);
+  for (const [i, p] of projects.entries()) {
+    const billDay = -140 + i * 28;   // bills spread over the last months, so the ageing has every bucket
+    const received = Number(p.missing), owed = Math.round(Number(p.project_value) * (i % 2 ? .1 : .15) / 1000) * 1000;
+    const bill = await createDoc(ctx, 'client_invoice', { project: p.id, client: p.client, date: addDays(today(), billDay), bill_type: 'Running bill',
+      description: `Running bill: ${p.name}`, amount: received + owed, vat_pct: 0, due_date: addDays(today(), 10 + i * 12) });
+    await approve('client_invoice', bill);
+    const parts = received > 3000000 ? [.4, .35, .25] : [.6, .4];
+    let left = received;
+    for (const [j, f] of parts.entries()) {
+      const amount = j === parts.length - 1 ? left : Math.round(received * f / 1000) * 1000;
+      left -= amount;
+      const rc = await createDoc(ctx, 'collection', { client: p.client, project: p.id, invoice: bill, date: addDays(today(), Math.min(-2, billDay + 8 + j * 30)), mode: 'Bank', account: bank, amount, reference: `TRX-${p.id}${j + 1}` });
+      await approve('collection', rc);
+    }
+  }
+  // Head-office running costs each month: rent, utilities, conveyance.
+  for (let m = 5; m >= 0; m--) {
+    const date = addDays(today(), -m * 30 - 3);
+    for (const [no, what, amount] of [['5300', 'Office rent', 85000], ['5310', 'Electricity, internet and water', 21000 + m * 800], ['5320', 'Conveyance', 12000 + (m % 3) * 2500]] as const) {
+      const v = await createDoc(ctx, 'voucher', { voucher_type: 'Payment', date, narration: `${what}, head office` },
+        { lines: [{ account: await acc(no), debit: amount }, { account: bank, credit: amount }] });
+      await approve('voucher', v);
+    }
+  }
+  return { skipped: false };
+}

@@ -197,9 +197,14 @@ export const collection: Doctype = {
     currency('vds_deducted', 'VAT deducted at source (VDS)'),
     currency('total', 'Settles (total)', { calc: 'amount + ait_deducted + vds_deducted', readOnly: true, inList: true }),
     remarks(),
+    percent('overhead_pct', 'Overhead fund %', { readOnly: true, section: 'Overhead fund', help: 'Taken from Settings when the collection is approved, then kept.' }),
+    currency('overhead_amount', 'Put into the overhead fund', { readOnly: true }),
   ],
   async onApproved(ctx, d) {
     const { q } = ctx;
+    // Freeze the share so a later change of the % in Settings does not rewrite history.
+    const pct = Number((await company(q)).overhead_pct) || 0;
+    await updateFields(q, 'collection', d.id, { overhead_pct: pct, overhead_amount: D(d.amount).mul(pct).div(100).toDecimalPlaces(2).toString() });
     await postGl(q, { doctype: 'collection', id: d.id, no: d.no, date: d.date }, [
       { account: d.account, debit: d.amount, project: d.project },
       { account: await acct(q, 'ait_receivable'), debit: d.ait_deducted, project: d.project },

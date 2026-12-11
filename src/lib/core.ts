@@ -32,6 +32,7 @@ export const COMPANY_DEFAULTS = {
   ping_minutes: 15,
   cs_threshold: 100000,             // comparative statement needed above this amount
   auto_top_sheet: true,
+  overhead_pct: 10,                 // share of every collection put into the overhead fund
 };
 export type Company = typeof COMPANY_DEFAULTS;
 export const company = (q: Q) => getSetting<Company>(q, 'company', COMPANY_DEFAULTS);

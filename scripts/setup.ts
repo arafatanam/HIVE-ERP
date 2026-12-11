@@ -35,11 +35,13 @@ if (args.has('--demo')) {
 }
 if (args.has('--sample')) {
   // A shared test site: sample data, but only the existing admin can sign in. No passwords are written.
-  const { seedSample } = await import('../src/lib/demo');
+  const { seedSample, seedFundSample } = await import('../src/lib/demo');
   const { SEED, SEED_PROJECTS } = await import('./quant/seed.js');
   const { SEED_UNITS } = await import('./quant/store.js');
   const q = await db();
   const r = await q.tx(t => seedSample(t, { SEED, SEED_UNITS, SEED_PROJECTS }));
   console.log(r.skipped ? 'Sample data is already there.' : 'Sample data added. Only admin can sign in; it now holds every role.');
+  const f = await q.tx(t => seedFundSample(t));
+  console.log(f.skipped ? 'Sample bills and collections are already there.' : 'Sample bills, collections and head-office costs added (overhead fund history).');
 }
 process.exit(0);

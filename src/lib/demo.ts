@@ -10,6 +10,8 @@ import { hashPassword } from './auth-hash';
 import { addDays, today } from './util';
 import { ROLES } from '@/db/seed';
 
+const demoUsername = (role: string) => `demo.${role.toLowerCase().replace(/[^a-z]+/g, '.').replace(/\.+$/, '')}`;
+
 export async function seedDemo(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED_PROJECTS: any[] }) {
   if (await q.one(`SELECT 1 FROM users WHERE username = 'demo.sales'`)) return { logins: [] as string[][], skipped: true };
   const admin = (await q.one(`SELECT id, full_name, roles FROM users WHERE 'Administrator' = ANY(roles) ORDER BY id LIMIT 1`))!;
@@ -22,7 +24,7 @@ export async function seedDemo(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED
   const desig = await createDoc(ctx, 'designation', { name: 'Executive' });
   const userIds: Record<string, number> = {};
   for (const [i, r] of ROLES.filter(r => r.name !== 'Administrator').entries()) {
-    const username = `demo.${r.name.toLowerCase().replace(/[^a-z]+/g, '.').replace(/\.+$/, '')}`;
+    const username = demoUsername(r.name);
     const password = randomBytes(9).toString('base64url');
     const full = `Demo ${r.name}`;
     const emp = await createDoc(ctx, 'employee', {
@@ -69,4 +71,66 @@ export async function seedDemo(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED
   await createDoc(ctx, 'task', { title: 'Measure the wardrobe walls', project, assignee: userIds['Site engineer'], due_date: addDays(today(), 1) }, { checklist: [{ item: 'Master bedroom' }, { item: 'Child bedroom' }] });
   await createDoc(ctx, 'store', { name: 'Demo Residence site store', kind: 'Site', project });
   return { logins, skipped: false };
+}
+
+// Sample data for a shared test site: the demo data above, but the per-role people cannot sign in
+// (only the existing admin can, and it gets every role so it can sign each approval step itself),
+// plus more clients, suppliers, leads at every stage and projects in every status for the reports.
+const PEOPLE: Record<string, string> = {
+  Management: 'Kamrul Hasan', Director: 'Farhana Rahman', 'Project manager': 'Tanvir Ahmed', Sales: 'Nusrat Jahan',
+  Designer: 'Sadia Islam', Coordinator: 'Rakib Hossain', Estimator: 'Mahmud Karim', Bill: 'Shirin Akter',
+  Engineering: 'Imran Chowdhury', Procurement: 'Arif Mahmud', 'Site engineer': 'Sohel Rana', Store: 'Jahid Hasan',
+  Accounts: 'Ruma Begum', 'HR / Payroll': 'Lamia Sultana', Employee: 'Babul Mia',
+};
+
+export async function seedSample(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED_PROJECTS: any[] }) {
+  const r = await seedDemo(q, quant);
+  if (r.skipped) return { skipped: true };
+  await q.query(`UPDATE users SET active = false WHERE username LIKE 'demo.%'`);
+  for (const [role, name] of Object.entries(PEOPLE)) {
+    await q.query(`UPDATE users SET full_name = $1 WHERE username = $2`, [name, demoUsername(role)]);
+    await q.query(`UPDATE employee SET full_name = $1 WHERE full_name = $2`, [name, `Demo ${role}`]);
+  }
+  const admin = (await q.one(`SELECT id, full_name FROM users WHERE 'Administrator' = ANY(roles) ORDER BY id LIMIT 1`))!;
+  await q.query(`UPDATE users SET roles = $1 WHERE id = $2`, [ROLES.map(x => x.name), admin.id]);
+  const ctx: Ctx = { q, user: { id: admin.id, full_name: admin.full_name, roles: ROLES.map(x => x.name), admin: true } };
+  const vctx = { ...ctx, viewer: { ...ctx.user } };
+  const uid = async (role: string) => (await q.one(`SELECT id FROM users WHERE username = $1`, [demoUsername(role)]))!.id as number;
+  const sales = await uid('Sales'), designer = await uid('Designer'), pm = await uid('Project manager'), se = await uid('Site engineer');
+
+  const party = (name: string, party_type: string, phone: string, contact_person?: string) => createDoc(ctx, 'party', { name, party_type, phone, contact_person });
+  const c = {
+    green: await party('Green Valley Developers', 'Client', '01711000201', 'Mr. Habib'),
+    meridian: await party('Meridian Pharma Ltd', 'Client', '01711000202', 'Ms. Tahmina'),
+    skyline: await party('Skyline Textiles', 'Client', '01711000203', 'Mr. Faruk'),
+    orchid: await party('Orchid Restaurant', 'Client', '01711000204', 'Mr. Rony'),
+  };
+  for (const [n, p] of [['Bengal Steel & Hardware', '01811000301'], ['Crystal Glass House', '01811000302'], ['PowerLine Electricals', '01811000303'], ['Dhaka Board & Laminates', '01811000304']])
+    await party(n, 'Supplier', p);
+
+  const lead = (v: Record<string, unknown>) => createDoc({ ...ctx, user: { ...ctx.user, id: sales } }, 'lead', { concern_person: sales, ...v });
+  const act = async (id: number, ...keys: string[]) => { for (const k of keys) await runAction(vctx, 'lead', id, k); };
+  await lead({ client_name: 'Lakeview Apartments', project_type: 'Residence', source: 'Self', phone: '01700000111', expected_budget: 1800000, next_action: 'Call back', next_action_date: addDays(today(), 1) });
+  await lead({ client_name: 'Nexa Software Office', project_type: 'Office', source: 'Digital marketing', sub_source: 'Facebook', phone: '01700000112', expected_budget: 9000000, next_action: 'Send company profile', next_action_date: addDays(today(), 45) });
+  await act(await lead({ client_name: 'Skyline Textiles HQ', project_type: 'Office', source: 'Digital marketing', sub_source: 'Website', party: c.skyline, expected_budget: 12000000, meeting_at: addDays(today(), 3) + 'T11:00' }), 'accept', 'meeting');
+  const d1 = await lead({ client_name: 'Meridian Pharma Depot', project_type: 'Office', source: 'Internal', sub_source: 'MODAFORM', party: c.meridian, expected_budget: 5500000, meeting_at: addDays(today(), -6) + 'T15:00', designer, design_due: addDays(today(), 5) });
+  await act(d1, 'accept', 'meeting', 'design');
+  const pot = await lead({ client_name: 'Green Valley Duplex', project_type: 'Residence', source: 'Self', party: c.green, proposed_work: 'Full interior, two floors', proposed_value: 6800000, estimated_cost: 5100000, quotation_status: 'Submitted', quotation_submitted: addDays(today(), -4), next_action: 'Follow up on the BOQ', next_action_date: addDays(today(), 2) });
+  await act(pot, 'skip_boq');
+  await act(await lead({ client_name: 'Lakeside Café', project_type: 'Restaurant', source: 'Digital marketing', sub_source: 'Instagram', meeting_at: addDays(today(), -10) + 'T12:00' }), 'accept', 'meeting');
+  await runAction(vctx, 'lead', (await q.one(`SELECT id FROM lead WHERE client_name = 'Lakeside Café'`))!.id, 'lose', 'Budget too low for the scope');
+  const lost = await lead({ client_name: 'City Dental Clinic', project_type: 'Healthcare', source: 'Internal', sub_source: 'INTERFORM', proposed_value: 2400000 });
+  await act(lost, 'skip_boq');
+  await runAction(vctx, 'lead', lost, 'lose', 'Chose another vendor on price');
+
+  // Projects in every status, for the weekly report and the dashboards.
+  const proj = async (status: string, v: Record<string, unknown>, trades: [string, number, string?][], received: number) => {
+    const id = await createDoc(ctx, 'project', { incharge: pm, ...v }, { trades: trades.map(([trade, pct, note]) => ({ trade, pct, note })), team: [{ member: pm, role: 'In-charge' }, { member: se, role: 'Site engineer' }] });
+    await q.query(`UPDATE project SET status = $1, payment_received = $2 WHERE id = $3`, [status, received, id]);
+  };
+  await proj('Completed', { name: 'Meridian Pharma Regional Office', client: c.meridian, project_value: 7200000, estimated_cost: 5650000, start_date: addDays(today(), -160), completion_date: addDays(today(), -40), scope_of_work: 'Interior, partition, electrical', progress_pct: 100 }, [['Partition', 100], ['False ceiling', 100], ['Electrical', 100]], 7200000);
+  await proj('Ready to hand over', { name: 'Skyline Textiles Showroom', client: c.skyline, project_value: 4800000, estimated_cost: 3700000, start_date: addDays(today(), -95), completion_date: addDays(today(), 5), scope_of_work: 'Showroom interior, display units, lighting', observations: 'Snag list sent to the client' }, [['Display units', 100], ['Lighting', 100], ['Paint', 95, 'touch-ups']], 3900000);
+  await proj('Starting soon', { name: 'Green Valley Apartment 5B', client: c.green, project_value: 3100000, estimated_cost: 2350000, start_date: addDays(today(), 12), completion_date: addDays(today(), 100), scope_of_work: 'Kitchen, wardrobes, false ceiling' }, [], 600000);
+  await proj('Hold', { name: 'Orchid Restaurant, Gulshan', client: c.orchid, project_value: 5600000, estimated_cost: 4300000, start_date: addDays(today(), -50), completion_date: addDays(today(), 60), scope_of_work: 'Restaurant interior, kitchen exhaust, furniture', observations: 'On hold: the client is waiting for a trade licence' }, [['Civil', 60], ['Exhaust', 20]], 1500000);
+  return { skipped: false };
 }

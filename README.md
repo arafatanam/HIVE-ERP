@@ -107,6 +107,8 @@ Requirements: Node.js 22 or later (tested on 24) and npm. No database server is 
 npm install
 npm run db:setup              # schema, chart of accounts, roles, approval chains, user "admin"
 npm run db:setup -- --demo    # optional: HIVE Quant samples, one user per role, leads, a running project
+npm run db:setup -- --sample  # optional, for a shared test site: the demo data plus clients, suppliers, leads at every
+                              # stage and projects in every status; only admin can sign in, and admin gets every role
 npm run dev                   # http://localhost:3000
 ```
 

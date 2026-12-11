@@ -1,5 +1,6 @@
 // Set up the database: npm run db:setup [-- --demo]
 //   --demo   add demo data (HIVE Quant samples, a user per role, leads, a project). Not for the real company database.
+//   --sample like --demo, but the sample people cannot sign in and admin gets every role (for a shared test site).
 //   --reset  delete the local PGlite database first (only when DATABASE_URL is not set).
 // The local database (PGlite) can only be open in one process: stop `npm run dev` first.
 import { existsSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -31,5 +32,14 @@ if (args.has('--demo')) {
     writeFileSync('.data/seed-logins.txt', r.logins.map(l => l.join('\t')).join('\n') + '\n', { flag: 'a' });
     console.log(`Demo data added: ${r.logins.length} demo users. Their usernames and passwords are in .data/seed-logins.txt`);
   }
+}
+if (args.has('--sample')) {
+  // A shared test site: sample data, but only the existing admin can sign in. No passwords are written.
+  const { seedSample } = await import('../src/lib/demo');
+  const { SEED, SEED_PROJECTS } = await import('./quant/seed.js');
+  const { SEED_UNITS } = await import('./quant/store.js');
+  const q = await db();
+  const r = await q.tx(t => seedSample(t, { SEED, SEED_UNITS, SEED_PROJECTS }));
+  console.log(r.skipped ? 'Sample data is already there.' : 'Sample data added. Only admin can sign in; it now holds every role.');
 }
 process.exit(0);

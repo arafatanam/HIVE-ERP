@@ -7,8 +7,7 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "hive-erp" }],
-  "observability": { "enabled": true }
-  // Database: create a Hyperdrive config for the PostgreSQL database and add it here, e.g.
-  // "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<id from `wrangler hyperdrive create`>" }]
-  // Without it the Worker falls back to the DATABASE_URL secret (slower: a new TLS connection per query).
+  "observability": { "enabled": true },
+  // Database: Hyperdrive config "hive-erp-db" (Neon test database). The id is not a secret.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "17672d3228ac4f1a9cd52aae208497a1" }]
 }

@@ -9,5 +9,11 @@
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "hive-erp" }],
   "observability": { "enabled": true },
   // Database: Hyperdrive config "hive-erp-db" (Neon test database). The id is not a secret.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "17672d3228ac4f1a9cd52aae208497a1" }]
+  // localConnectionString: used by `wrangler dev` and by OpenNext's deploy step (it refuses to run without one);
+  // it is the local PGlite test server from README §10, not a real database.
+  "hyperdrive": [{
+    "binding": "HYPERDRIVE",
+    "id": "17672d3228ac4f1a9cd52aae208497a1",
+    "localConnectionString": "postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable"
+  }]
 }

@@ -523,6 +523,19 @@ Use it with the graphify skill in Claude Code:
 
 After code changes, run `/graphify . --update` (it re-extracts only changed files).
 
+## Tutorial videos
+
+`tutorials/english/` and `tutorials/bangla/` hold one video per module (getting started, sales, BOQ, bill, projects, purchase, inventory, accounts, HR, My page, settings), with a voiceover and subtitles in a black band under the picture. They are not in git. To make them again after the screens change:
+
+```sh
+npm run build
+PGLITE_DIR=.data/tut npm run db:setup -- --reset --fresh "Master Price List HIVE.xlsx" --confirm-wipe   # SEED_PASSWORD=… for admin
+PGLITE_DIR=.data/tut npx next start -p 3100
+TUT_PASSWORD=… node scripts/tutorials/make.mjs            # or name some: make.mjs 05-projects
+```
+
+`scripts/tutorials/modules.mjs` has each video's English and Bangla narration and what happens on screen; `lib.mjs` records it in Chrome (Playwright, `channel: 'chrome'`), voices it with edge-tts (Microsoft's online voices `en-US-AvaNeural` and `bn-BD-NabanitaNeural`, so the narration text is sent to Microsoft), and burns the subtitles with ffmpeg. A native Bangla speaker should check the Bangla narration.
+
 ## 13. Testing
 
 - `npm test` runs Vitest against a fresh in-memory PGlite per file (`tests/helpers.ts`: `freshDb()`, `as(q, name, roles)`):

@@ -79,3 +79,5 @@ export function short(v: number) {
   if (a >= 1e3) return `${s}৳${+(a / 1e3).toFixed(0)}K`;
   return `${s}৳${Math.round(a)}`;
 }
+/** Lower-case a label for use mid-sentence, keeping acronyms (BOQ, PO, LC) as they are. */
+export const lowerLabel = (s: string) => s.split(' ').map(w => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');

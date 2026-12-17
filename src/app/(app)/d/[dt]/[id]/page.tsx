@@ -6,6 +6,7 @@ import { UserError } from '@/doctypes/types';
 import { can } from '@/lib/auth';
 import { page } from '@/lib/server';
 import { PageHead, Status } from '@/components/ui';
+import { lowerLabel } from '@/lib/util';
 import DocForm from '@/components/DocForm';
 import SidePanel from '@/components/SidePanel';
 
@@ -46,7 +47,7 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   return (
     <div className="page">
       <PageHead crumbs={[{ href: `/d/${key}`, label: dt.plural }]}
-        title={<>{doc ? titleOf(dt, doc) : `New ${dt.label.toLowerCase()}`} {doc && <Status s={doc.status} />}</>} />
+        title={<>{doc ? titleOf(dt, doc) : `New ${lowerLabel(dt.label)}`} {doc && <Status s={doc.status} />}</>} />
       <div className={doc ? 'layout2' : ''}>
         <div>
           <DocForm key={doc ? `${doc.updated_at}${doc.status}` : 'new'} meta={publicMeta(dt)} doc={doc} prefill={prefill} options={options} labels={labels} editable={editable}

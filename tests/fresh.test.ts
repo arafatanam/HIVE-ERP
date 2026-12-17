@@ -52,6 +52,11 @@ describe('starting over', () => {
     const tb = (await q.one(`SELECT SUM(debit) d, SUM(credit) c FROM gl_entries`))!;
     expect(Number(tb.d)).toBeCloseTo(Number(tb.c), 2);
 
+    // Clearing a database full of linked documents (project ⇄ BOQ ⇄ bill) works too.
+    await q.tx(t => clearData(t));
+    expect(await q.one(`SELECT 1 FROM project`)).toBeNull();
+    expect(await q.one(`SELECT 1 FROM item`)).toBeNull();
+
     const logins = await makeAdmins(q, 20);
     expect(new Set(logins.map(l => l[1])).size).toBe(20);
     expect((await q.one(`SELECT count(*)::int n FROM users WHERE username ~ '^admin[0-9]+$' AND active`))!.n).toBe(20);

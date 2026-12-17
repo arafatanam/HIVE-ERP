@@ -78,10 +78,14 @@ const SYSTEM = ['gl_entries', 'stock_ledger', 'approval_actions', 'approval_requ
 /** Delete every document (call inside a transaction). Other users are switched off, not deleted: the audit log still names them. */
 export async function clearData(q: Q) {
   await q.query(`UPDATE users SET employee_id = NULL`);
-  // Kept records stop pointing at records about to go (e.g. the head-office store's project).
+  // Unlink first: kept records stop pointing at records about to go (e.g. the head-office store's project), and
+  // records about to go stop pointing at each other, which breaks cycles such as project ⇄ BOQ ⇄ costing.
   const gone = new Set(DOCTYPES.filter(d => !KEEP.has(d.key)).map(d => d.key));
-  for (const d of DOCTYPES.filter(d => KEEP.has(d.key)))
-    for (const f of d.fields) if (f.type === 'link' && f.link && gone.has(f.link)) await q.query(`UPDATE "${d.table}" SET "${f.name}" = NULL`);
+  for (const d of DOCTYPES) {
+    const drop = gone.has(d.key);
+    for (const t of [{ table: d.table, fields: d.fields }, ...(drop ? d.children ?? [] : [])])
+      for (const f of t.fields) if (f.type === 'link' && f.link && (drop || gone.has(f.link))) await q.query(`UPDATE "${t.table}" SET "${f.name}" = NULL`);
+  }
   // Every link has a foreign key, so delete in rounds: a table goes once nothing left still points at it.
   let left = [...DOCTYPES.filter(d => !KEEP.has(d.key)).flatMap(d => [...(d.children ?? []).map(c => `DELETE FROM "${c.table}"`), `DELETE FROM "${d.table}"`]),
     ...SYSTEM.map(t => `DELETE FROM "${t}"`), `DELETE FROM store WHERE kind <> 'Head office'`];
@@ -128,6 +132,9 @@ export async function seedOneOfEach(q: Q, adminId: number) {
   const make = (dt: string, v: Row, ch?: Record<string, Row[]>) => createDoc(ctx, dt, v, ch);
   const acc = async (code: string) => (await q.one(`SELECT id FROM account WHERE code = $1`, [code]))!.id as number;
   const [cash, bank] = [await acc('1110'), await acc('1120')];
+  // Opening balances, so cash and bank start positive.
+  await approve('voucher', await make('voucher', { voucher_type: 'Journal', date: `${t.slice(0, 4)}-01-01`, narration: 'Opening balances (sample)' },
+    { lines: [{ account: bank, debit: 5000000 }, { account: cash, debit: 200000 }, { account: await acc('3100'), credit: 5200000 }] }));
   const items = await q.query(`SELECT id, unit, current_price FROM item WHERE current_price > 0 ORDER BY no LIMIT 3`);
   if (items.length < 3) throw new Error('Load the price list first: the samples use its items.');
   const [i1, i2, i3] = items;
@@ -139,7 +146,6 @@ export async function seedOneOfEach(q: Q, adminId: number) {
   const desig = await make('designation', { name: 'Site engineer' });
   const emp = await make('employee', { code: 'E001', full_name: 'Sample Employee', department: dept, designation: desig, joining_date: '2026-01-01',
     basic: 30000, house_rent: 15000, medical: 3000, conveyance: 2000, payment_mode: 'Bank', track_location: true });
-  await q.query(`UPDATE department SET head = $1 WHERE id = $2`, [emp, dept]).catch(() => {});
 
   // Sales
   const client = await make('party', { name: 'Sample Client Ltd.', party_type: 'Client', phone: '01700000001' });

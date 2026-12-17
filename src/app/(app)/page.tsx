@@ -8,7 +8,7 @@ import { getDoctype } from '@/doctypes';
 import { STAGES } from '@/doctypes/sales';
 import { Kpi, PageHead, Status } from '@/components/ui';
 import { Columns, HBars, Meter } from '@/components/Charts';
-import { fmtDate, monthName, monthsBack, SERIES, short, tk, today } from '@/lib/util';
+import { fmtDate, monthName, monthsBack, SERIES, short, tk, today, lowerLabel } from '@/lib/util';
 import { myProjectsSql } from '@/lib/docs';
 
 export const metadata = { title: 'Dashboard' };
@@ -62,7 +62,7 @@ export default async function Dashboard() {
     <div className="page">
       <PageHead title={`Good day, ${me.full_name.split(' ')[0]}`} />
       <div className="kpis">
-        <Kpi label="Waiting for your signature" value={waiting.length} sub={byType[0] ? `Most: ${byType[0].label.toLowerCase()}` : 'All clear'} href="/approvals" />
+        <Kpi label="Waiting for your signature" value={waiting.length} sub={byType[0] ? `Most: ${lowerLabel(byType[0].label)}` : 'All clear'} href="/approvals" />
         <Kpi label="Your open tasks" value={tasks.length} sub={overdue ? `${overdue} overdue` : 'none overdue'} href="/projects/tasks?mine=1" />
         {seeProjects && <Kpi label="Active projects" value={projects.length} sub={late.length ? `${late.length} past their completion date` : `Value ${tk(sum('project_value'))}`} href="/d/project" />}
         {seeSales && <Kpi label="Open leads" value={openLeads} sub={`Expected ${tk(funnel.reduce((s, f) => s + Number(f.v), 0))}`} href="/sales/pipeline" />}

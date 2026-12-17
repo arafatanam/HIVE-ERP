@@ -20,7 +20,7 @@ export default function TimelineEditor({ id, rows: init, start, offDays, weeklyO
   units: { id: number; sym: string }[]; signable: boolean; pdfHref: string;
 }) {
   const router = useRouter();
-  const [rows, setRows] = useState<Row[]>(() => init.map(r => ({ ...r, _k: `k${++seq}` })));
+  const [rows, setRows] = useState<Row[]>(() => init.map(r => ({ ...r, qty: r.qty == null || r.qty === "" ? r.qty : String(Number(r.qty)), _k: `k${++seq}` })));
   const [off, setOff] = useState(offDays), [weekly, setWeekly] = useState(weeklyOff);
   const [dirty, setDirty] = useState(false);
   const [err, setErr] = useState('');

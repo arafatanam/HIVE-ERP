@@ -1,0 +1,147 @@
+// The tutorials: one per module. Each step has the English and Bangla narration and what happens on screen.
+// Screen labels stay in English in the Bangla narration, because the ERP's screens are in English.
+const L = s => `label:has-text("${s}")`;
+
+export const TUTORIALS = [
+  {
+    name: '01-getting-started', title: 'HIVE ERP: getting started', steps: [
+      { en: 'Welcome to HIVE ERP. This first video shows how to move around the system.', bn: 'HIVE ERP-তে স্বাগতম। এই প্রথম ভিডিওতে দেখানো হবে কীভাবে পুরো সিস্টেমে চলাফেরা করবেন।', do: ui => ui.go('/') },
+      { en: 'This is the dashboard. The top cards show what waits for your signature, your open tasks, active projects and open leads.', bn: 'এটি ড্যাশবোর্ড। উপরের কার্ডগুলোতে দেখা যায় আপনার সইয়ের জন্য কী অপেক্ষা করছে, আপনার খোলা কাজ, চলমান প্রজেক্ট আর খোলা লিড।', do: ui => ui.point('.kpis') },
+      { en: 'The next row shows cash and bank, money collected this month and last month, the projected collection for next month, and the overhead fund.', bn: 'পরের সারিতে আছে ক্যাশ ও ব্যাংকের টাকা, এই মাসে ও গত মাসে কত আদায় হয়েছে, আগামী মাসে কত আদায় হবে বলে ধারণা, আর ওভারহেড ফান্ড।', do: ui => ui.point('text=Projected collection') },
+      { en: 'Scroll down for charts: money in and out by month, the sales pipeline, what clients owe, and every running project.', bn: 'নিচে স্ক্রল করলে চার্ট পাবেন: মাস অনুযায়ী টাকা আসা-যাওয়া, সেলস পাইপলাইন, ক্লায়েন্টের কাছে পাওনা, আর প্রতিটি চলমান প্রজেক্ট।', do: async ui => { await ui.scroll(600); await ui.wait(1200); await ui.scroll(-600); } },
+      { en: 'The menu on the left has one group for each department. Click a group to open it.', bn: 'বাম দিকের মেনুতে প্রতিটি বিভাগের জন্য একটি করে গ্রুপ আছে। গ্রুপে ক্লিক করলে সেটি খুলে যায়।', do: ui => ui.click('aside >> text=Accounts') },
+      { en: 'Every department has its own dashboard, with today\'s figures, what waits for you, and what changed today.', bn: 'প্রতিটি বিভাগের নিজস্ব ড্যাশবোর্ড আছে। সেখানে আজকের হিসাব, আপনার জন্য অপেক্ষমাণ কাজ, আর আজ কী বদলেছে তা দেখা যায়।', do: async ui => { await ui.click('aside >> a[href="/dash/accounts"]'); await ui.point('.kpis'); } },
+      { en: 'Lists work the same everywhere. Click anywhere on a row to open that document.', bn: 'সব তালিকা একইভাবে কাজ করে। কোনো সারির যেকোনো জায়গায় ক্লিক করলেই সেই ডকুমেন্ট খুলে যায়।', do: async ui => { await ui.go('/d/voucher'); await ui.point('table tbody tr'); } },
+      { en: 'Use Filter to search, and Export to Excel to download the list.', bn: 'খুঁজতে Filter ব্যবহার করুন, আর তালিকা ডাউনলোড করতে Export to Excel।', do: async ui => { await ui.point('text=Filter'); await ui.wait(1500); await ui.point('text=Export to Excel'); } },
+      { en: 'All dates are written day, month, year. Click the calendar button beside a date to pick it.', bn: 'সব তারিখ লেখা হয় দিন, মাস, বছর ক্রমে। তারিখের পাশের ক্যালেন্ডার বোতামে ক্লিক করে তারিখ বেছে নিতে পারেন।', do: async ui => { await ui.go('/d/voucher/new'); await ui.point('.date-input'); } },
+      { en: 'Approvals lists every document waiting for your signature, and everything you have sent.', bn: 'Approvals-এ আছে আপনার সইয়ের অপেক্ষায় থাকা সব ডকুমেন্ট, আর আপনি যা পাঠিয়েছেন তার সবকিছু।', do: ui => ui.click('aside >> text=Approvals') },
+      { en: 'The bell at the top shows your notifications. Click outside it, or press Escape, to close it.', bn: 'উপরের ঘণ্টা আইকনে আপনার নোটিফিকেশন দেখা যায়। বন্ধ করতে বাইরে কোথাও ক্লিক করুন বা Escape চাপুন।', do: async ui => { await ui.click('details.bell summary'); await ui.wait(1500); await ui.page.mouse.click(700, 500); } },
+      { en: 'My page is your own space: check in, apply for leave, file conveyance, and see your payslips. Each module has its own video.', bn: 'My page আপনার নিজের জায়গা: চেক-ইন, ছুটির আবেদন, যাতায়াত ভাতা, আর বেতনের স্লিপ। প্রতিটি মডিউলের জন্য আলাদা ভিডিও আছে।', do: ui => ui.click('aside >> text=My page') },
+    ],
+  },
+  {
+    name: '02-sales', title: 'HIVE ERP: Sales', steps: [
+      { en: 'Sales tracks every lead from the first call to a won or lost project.', bn: 'Sales-এ প্রতিটি লিড প্রথম ফোন থেকে শুরু করে প্রজেক্ট পাওয়া বা হারানো পর্যন্ত ট্র্যাক করা হয়।', do: ui => ui.go('/sales/pipeline') },
+      { en: 'The pipeline shows a column for each stage: Lead, Accept, Meeting, Design and BOQ.', bn: 'পাইপলাইনে প্রতিটি ধাপের জন্য একটি কলাম: Lead, Accept, Meeting, Design আর BOQ।', do: ui => ui.point('h3:has-text("Lead") >> nth=0') },
+      { en: 'To add a lead, click New lead.', bn: 'নতুন লিড যোগ করতে New lead-এ ক্লিক করুন।', do: ui => ui.click('text=New lead') },
+      { en: 'Fill in the client\'s name, phone, source and project type. The source is Internal, Digital marketing or Self.', bn: 'ক্লায়েন্টের নাম, ফোন, সোর্স আর প্রজেক্টের ধরন লিখুন। সোর্স হবে Internal, Digital marketing অথবা Self।', do: ui => ui.type('.main label >> nth=0 >> input', 'Green Valley Office') },
+      { en: 'Set the next action and its date. The lead then shows in the follow-up lists on time.', bn: 'পরের কাজ আর তার তারিখ দিন। তাহলে লিডটি সময়মতো ফলো-আপ তালিকায় চলে আসবে।', do: ui => ui.point(L('Next action')) },
+      { en: 'Open a lead to move it forward with the buttons at the top: accept it, record the meeting, send it to design, or mark it lost with a reason.', bn: 'কোনো লিড খুলে উপরের বোতাম দিয়ে সামনে এগিয়ে নিন: গ্রহণ করুন, মিটিং লিখে রাখুন, ডিজাইনে পাঠান, অথবা কারণসহ হারানো হিসেবে চিহ্নিত করুন।', do: async ui => { await ui.openFirst('/d/lead'); await ui.point('text=Client interested'); } },
+      { en: 'At the Design stage, the coordinator sets the designer and the due date.', bn: 'Design ধাপে কো-অর্ডিনেটর ডিজাইনার আর জমা দেওয়ার তারিখ ঠিক করে দেন।', do: ui => ui.point(L('Designer')) },
+      { en: 'The sales dashboard lists follow-ups due today, in the next thirty days, and later, with the funnel for the year.', bn: 'সেলস ড্যাশবোর্ডে আজকের, আগামী ত্রিশ দিনের আর পরের ফলো-আপগুলো দেখা যায়, সাথে বছরের ফানেল।', do: async ui => { await ui.go('/sales/dashboard'); await ui.point('text=Today and overdue'); } },
+    ],
+  },
+  {
+    name: '03-boq', title: 'HIVE ERP: price list, rate analysis and BOQ', steps: [
+      { en: 'The BOQ module holds the price list, the rate analyses, and the bill of quantities for each project.', bn: 'BOQ মডিউলে আছে দামের তালিকা, রেট অ্যানালাইসিস, আর প্রতিটি প্রজেক্টের বিল অব কোয়ান্টিটি।', do: ui => ui.go('/d/item') },
+      { en: 'Items and price list has every material from the master price list, grouped by category, with its unit and current rate.', bn: 'Items & price list-এ মাস্টার প্রাইস লিস্টের সব ম্যাটেরিয়াল আছে, ক্যাটাগরি অনুযায়ী সাজানো, সাথে একক আর বর্তমান রেট।', do: ui => ui.point('table') },
+      { en: 'Open an item to see its price history. To change a price, add a new row with the date it starts. Old prices are kept.', bn: 'কোনো আইটেম খুললে তার দামের ইতিহাস দেখা যায়। দাম বদলাতে নতুন একটি সারি যোগ করে কবে থেকে চালু হবে সেই তারিখ দিন। পুরনো দাম রেখে দেওয়া হয়।', do: async ui => { await ui.openFirst('/d/item'); await ui.point('text=Price history'); } },
+      { en: 'A rate analysis builds the rate of one work item from materials and labour, for a basis quantity such as one hundred square feet.', bn: 'রেট অ্যানালাইসিস একটি কাজের রেট তৈরি করে ম্যাটেরিয়াল আর শ্রম থেকে, একটি নির্দিষ্ট পরিমাণের জন্য, যেমন একশো বর্গফুট।', do: async ui => { await ui.openFirst('/d/analysis'); await ui.point(L('Taking quantity')); } },
+      { en: 'Materials come from the price list, so the rate follows the latest prices.', bn: 'ম্যাটেরিয়াল আসে প্রাইস লিস্ট থেকে, তাই রেট সবসময় সর্বশেষ দামের সাথে মিলে থাকে।', do: async ui => { await ui.scroll(400); await ui.point('text=Materials'); } },
+      { en: 'Project BOQs lists the bills of quantities. A project can have several BOQs.', bn: 'Project BOQs-এ সব বিল অব কোয়ান্টিটি থাকে। একটি প্রজেক্টের একাধিক BOQ থাকতে পারে।', do: ui => ui.go('/d/boq') },
+      { en: 'In the BOQ editor, each package holds lines. Pick an analysis or type a line, then give the quantity.', bn: 'BOQ এডিটরে প্রতিটি প্যাকেজের ভেতরে লাইন থাকে। একটি অ্যানালাইসিস বেছে নিন অথবা লাইন লিখুন, তারপর পরিমাণ দিন।', do: async ui => { await ui.openFirst('/d/boq'); await ui.point('text=Bill of quantities'); } },
+      { en: 'Package summary shows the totals with AIT and VAT. Download the BOQ as PDF or Excel from the top.', bn: 'Package summary-তে AIT আর VAT সহ মোট দেখা যায়। উপর থেকে BOQ-টি PDF বা Excel হিসেবে ডাউনলোড করুন।', do: async ui => { await ui.click('text=Package summary'); await ui.point('text=BOQ PDF'); } },
+      { en: 'When the BOQ is final, lock it. Locking freezes the rates. Then send it to Bill for costing.', bn: 'BOQ চূড়ান্ত হলে সেটি লক করুন। লক করলে রেট স্থির হয়ে যায়। তারপর খরচ হিসাবের জন্য Bill-এ পাঠান।', do: ui => ui.point('text=Unlock') },
+    ],
+  },
+  {
+    name: '04-bill', title: 'HIVE ERP: Bill (costing) and client invoices', steps: [
+      { en: 'Bill turns a locked BOQ into the real cost, and is where client invoices are raised.', bn: 'Bill একটি লক করা BOQ থেকে আসল খরচ হিসাব করে, আর এখান থেকেই ক্লায়েন্টের ইনভয়েস তৈরি হয়।', do: ui => ui.go('/d/costing') },
+      { en: 'A bill passes through four desks: Bill, Engineering, Procurement, then Bill again, and finally goes to Accounts.', bn: 'একটি বিল চারটি ধাপ পার হয়: Bill, Engineering, Procurement, আবার Bill, আর শেষে Accounts-এ যায়।', do: ui => ui.point('table tbody tr') },
+      { en: 'Open the bill. By package compares the BOQ amount with the cost.', bn: 'বিলটি খুলুন। By package অংশে BOQ-এর অঙ্কের সাথে খরচের তুলনা দেখা যায়।', do: async ui => { await ui.openFirst('/d/costing'); await ui.point('text=By package'); } },
+      { en: 'In the lines, only the cost quantity can change. The rate stays as in the BOQ. A remark on a change is optional.', bn: 'লাইনগুলোতে শুধু খরচের পরিমাণ বদলানো যায়। রেট BOQ-এর মতোই থাকে। পরিবর্তনের মন্তব্য দেওয়া ঐচ্ছিক।', do: async ui => { await ui.scroll(500); await ui.point('text=Lines'); } },
+      { en: 'With Accounts shows the bill value with VAT, what has been invoiced, what the client paid, and what is still owed.', bn: 'With Accounts অংশে দেখা যায় VAT সহ বিলের মূল্য, কত ইনভয়েস হয়েছে, ক্লায়েন্ট কত দিয়েছে, আর কত বাকি।', do: async ui => { await ui.point('text=With Accounts'); } },
+      { en: 'Raise advance invoice asks for an amount or a percentage, such as thirty percent.', bn: 'Raise advance invoice চাপলে একটি অঙ্ক বা শতাংশ চাওয়া হয়, যেমন ত্রিশ শতাংশ।', do: ui => ui.point('text=Raise advance invoice') },
+      { en: 'Raise invoice makes the final invoice: the bill less everything invoiced before.', bn: 'Raise invoice দিয়ে চূড়ান্ত ইনভয়েস তৈরি হয়: পুরো বিল থেকে আগের সব ইনভয়েস বাদ দিয়ে।', do: ui => ui.point('text=Raise invoice') },
+      { en: 'Open the invoice and click Download invoice to get the PDF for the client, with the payment position and bank details.', bn: 'ইনভয়েসটি খুলে Download invoice চাপুন। ক্লায়েন্টের জন্য PDF পাবেন, সাথে পেমেন্টের অবস্থা আর ব্যাংকের তথ্য।', do: async ui => { await ui.openFirst('/d/client_invoice'); await ui.point('text=Download'); } },
+    ],
+  },
+  {
+    name: '05-projects', title: 'HIVE ERP: projects, timeline (Gantt) and tasks', steps: [
+      { en: 'Projects holds each job, its timeline, and the team\'s tasks.', bn: 'Projects-এ প্রতিটি কাজ, তার টাইমলাইন আর টিমের টাস্কগুলো থাকে।', do: ui => ui.openFirst('/d/project') },
+      { en: 'The project record has the client, value, cost budget, dates and progress. The overhead fund percent is fifteen by default and can be changed for each project.', bn: 'প্রজেক্টের রেকর্ডে আছে ক্লায়েন্ট, মূল্য, খরচের বাজেট, তারিখ আর অগ্রগতি। ওভারহেড ফান্ড শতাংশ ডিফল্টভাবে পনেরো, প্রতিটি প্রজেক্টের জন্য বদলানো যায়।', do: ui => ui.point(L('Overhead fund')) },
+      { en: 'Set the site location here with Use my current location, or paste a Google Maps link. Staff can only check in within the check-in radius, three hundred metres by default.', bn: 'সাইটের লোকেশন এখানে দিন: Use my current location চাপুন, অথবা Google Maps লিংক পেস্ট করুন। কর্মীরা শুধু চেক-ইন রেডিয়াসের মধ্যে থেকে চেক-ইন করতে পারবেন, ডিফল্ট তিনশো মিটার।', do: async ui => { await ui.point('text=Use my current location'); } },
+      { en: 'Working days behind or ahead, and the forecast finish, come from the timeline.', bn: 'কত কর্মদিবস পিছিয়ে বা এগিয়ে আছে, আর কবে শেষ হবে বলে ধারণা, তা আসে টাইমলাইন থেকে।', do: ui => ui.point(L('Working days behind')) },
+      { en: 'Open the timeline. The header has a DATE row and a separate PROJECT DAY row.', bn: 'টাইমলাইন খুলুন। উপরে DATE-এর একটি সারি আর আলাদা PROJECT DAY-এর একটি সারি আছে।', do: async ui => { await ui.openFirst('/d/timeline'); await ui.point('.gantt thead, table thead >> nth=0'); } },
+      { en: 'Each work item has a duration in working days, and can follow another item. Write its number in After.', bn: 'প্রতিটি কাজের একটি সময়কাল থাকে কর্মদিবসে, আর এটি অন্য কাজের পরে শুরু হতে পারে। After ঘরে সেই কাজের নম্বর লিখুন।', do: async ui => { await ui.scroll(700); await ui.point('text=Work items'); } },
+      { en: 'Choose the weekly days off for this project. To grey out a single holiday, hover a date and click the cross.', bn: 'এই প্রজেক্টের সাপ্তাহিক ছুটির দিন বেছে নিন। একটি নির্দিষ্ট ছুটির দিন ধূসর করতে তারিখের উপর মাউস রেখে ক্রস চিহ্নে ক্লিক করুন।', do: async ui => { await ui.scroll(-700); await ui.point('text=Weekly off'); } },
+      { en: 'To record work done, press on an item\'s row and drag along the days worked. Paint again later for each restart.', bn: 'কাজ হয়েছে তা লিখতে কাজের সারিতে চেপে ধরে যেসব দিন কাজ হয়েছে সেগুলোর উপর দিয়ে টেনে নিন। কাজ আবার শুরু হলে পরে আবার রং করুন।', do: ui => ui.point('.gantt tbody tr >> nth=1') },
+      { en: 'Each item shows how many days it is behind or ahead. The red items are on the critical path.', bn: 'প্রতিটি কাজ কত দিন পিছিয়ে বা এগিয়ে আছে তা দেখায়। লাল কাজগুলো ক্রিটিক্যাল পাথে আছে।', do: ui => ui.point('.gs >> nth=0') },
+      { en: 'Download the PDF for the client to sign. Then upload the signed copy, a photo or a PDF, with the name and date.', bn: 'ক্লায়েন্টের সইয়ের জন্য PDF ডাউনলোড করুন। তারপর সই করা কপি, ছবি বা PDF, নাম ও তারিখসহ আপলোড করুন।', do: async ui => { await ui.point('text=Download PDF'); await ui.wait(1500); await ui.point('text=Client signature'); } },
+      { en: 'Tasks shows everyone\'s work on a board. Drag a card to change its status.', bn: 'Tasks-এ সবার কাজ একটি বোর্ডে দেখা যায়। স্ট্যাটাস বদলাতে কার্ডটি টেনে নিন।', do: ui => ui.go('/projects/tasks') },
+      { en: 'The weekly report groups the projects by status, and downloads as Excel or PDF.', bn: 'সাপ্তাহিক রিপোর্টে প্রজেক্টগুলো স্ট্যাটাস অনুযায়ী সাজানো থাকে, আর Excel বা PDF হিসেবে ডাউনলোড করা যায়।', do: ui => ui.go('/projects/weekly-report') },
+    ],
+  },
+  {
+    name: '06-purchase', title: 'HIVE ERP: Purchase', steps: [
+      { en: 'Purchase runs from the site\'s requisition to paying the supplier.', bn: 'Purchase চলে সাইটের রিকুইজিশন থেকে সাপ্লায়ারকে টাকা দেওয়া পর্যন্ত।', do: ui => ui.go('/dash/purchase') },
+      { en: 'First, the site engineer raises a purchase requisition for a project, with the items and quantities.', bn: 'প্রথমে সাইট ইঞ্জিনিয়ার প্রজেক্টের জন্য একটি পারচেজ রিকুইজিশন দেন, আইটেম আর পরিমাণসহ।', do: ui => ui.openFirst('/d/purchase_requisition') },
+      { en: 'It goes for approval. Each signer sees it under Approvals, and can change the quantity before signing.', bn: 'এটি অনুমোদনের জন্য যায়। প্রত্যেক অনুমোদনকারী Approvals-এ এটি দেখেন, আর সই করার আগে পরিমাণ বদলাতে পারেন।', do: ui => ui.point('text=History >> nth=0') },
+      { en: 'When it is approved, Procurement makes the purchase order. A comparative statement is needed above the set amount.', bn: 'অনুমোদন হলে Procurement পারচেজ অর্ডার তৈরি করে। নির্দিষ্ট অঙ্কের বেশি হলে কম্পারেটিভ স্টেটমেন্ট লাগে।', do: ui => ui.openFirst('/d/purchase_order') },
+      { en: 'Signed orders of a project are collected on a PO top sheet, which goes to Management and the Director.', bn: 'একটি প্রজেক্টের সই করা অর্ডারগুলো একটি PO top sheet-এ জমা হয়, যা Management আর Director-এর কাছে যায়।', do: ui => ui.openFirst('/d/po_top_sheet') },
+      { en: 'When goods arrive, the store makes a goods received note from the order. Stock goes up.', bn: 'মাল এলে স্টোর অর্ডার থেকে একটি গুডস রিসিভড নোট তৈরি করে। স্টক বেড়ে যায়।', do: ui => ui.openFirst('/d/goods_receipt') },
+      { en: 'Accounts enters the supplier bill against the received goods, then pays it.', bn: 'Accounts গ্রহণ করা মালের বিপরীতে সাপ্লায়ারের বিল লেখে, তারপর তা পরিশোধ করে।', do: ui => ui.openFirst('/d/purchase_invoice') },
+      { en: 'The supplier payment is approved, and the books update by themselves.', bn: 'সাপ্লায়ার পেমেন্ট অনুমোদিত হয়, আর হিসাবের খাতা নিজে থেকেই হালনাগাদ হয়ে যায়।', do: ui => ui.openFirst('/d/supplier_payment') },
+    ],
+  },
+  {
+    name: '07-inventory', title: 'HIVE ERP: Inventory', steps: [
+      { en: 'Inventory keeps the stock in every store: the head office, warehouses and site stores.', bn: 'Inventory প্রতিটি স্টোরের স্টক রাখে: হেড অফিস, গুদাম আর সাইটের স্টোর।', do: ui => ui.go('/dash/inventory') },
+      { en: 'Stock balance shows each item\'s quantity and value by store. Click an item to see every movement.', bn: 'Stock balance-এ প্রতিটি আইটেমের পরিমাণ আর মূল্য স্টোর অনুযায়ী দেখা যায়। আইটেমে ক্লিক করলে সব আসা-যাওয়া দেখা যায়।', do: async ui => { await ui.go('/inventory/stock'); await ui.point('table'); } },
+      { en: 'A site asks for material with a store requisition. Once approved, the store issues it.', bn: 'সাইট স্টোর রিকুইজিশন দিয়ে ম্যাটেরিয়াল চায়। অনুমোদন হলে স্টোর তা ইস্যু করে।', do: ui => ui.openFirst('/d/store_requisition') },
+      { en: 'The store issue takes the stock out and charges it to the project.', bn: 'স্টোর ইস্যু স্টক থেকে মাল বের করে প্রজেক্টের খরচে লেখে।', do: ui => ui.openFirst('/d/store_issue') },
+      { en: 'Stock transfer moves material between stores. It is received at the other end.', bn: 'Stock transfer এক স্টোর থেকে আরেক স্টোরে মাল পাঠায়। অন্য প্রান্তে তা গ্রহণ করা হয়।', do: ui => ui.openFirst('/d/stock_transfer') },
+      { en: 'Stock count records what was counted. The difference is adjusted. Use it for opening stock too.', bn: 'Stock count-এ গণনা করা পরিমাণ লেখা হয়, আর পার্থক্য সমন্বয় করা হয়। শুরুর স্টক লিখতেও এটি ব্যবহার করুন।', do: ui => ui.openFirst('/d/stock_count') },
+      { en: 'A gate pass records material leaving or entering the premises.', bn: 'গেট পাস দিয়ে মাল বাইরে যাওয়া বা ভেতরে আসা লিখে রাখা হয়।', do: ui => ui.openFirst('/d/gate_pass') },
+    ],
+  },
+  {
+    name: '08-accounts', title: 'HIVE ERP: Accounts', steps: [
+      { en: 'Accounts keeps the books. Most entries come by themselves from collections, supplier bills, payroll and the store.', bn: 'Accounts হিসাবের খাতা রাখে। বেশিরভাগ এন্ট্রি নিজে থেকেই আসে কালেকশন, সাপ্লায়ার বিল, বেতন আর স্টোর থেকে।', do: ui => ui.go('/dash/accounts') },
+      { en: 'For other entries, use vouchers: payment, receipt, contra or journal.', bn: 'অন্যান্য এন্ট্রির জন্য ভাউচার ব্যবহার করুন: পেমেন্ট, রিসিট, কন্ট্রা বা জার্নাল।', do: ui => ui.openFirst('/d/voucher') },
+      { en: 'Once approved, click Print voucher for a signed copy with the amount in words.', bn: 'অনুমোদনের পর Print voucher চাপুন, কথায় লেখা অঙ্ক আর সইয়ের ঘরসহ একটি কপি পাবেন।', do: ui => ui.point('text=Print voucher') },
+      { en: 'Collections record money from clients against their invoices. Fifteen percent of each goes to the overhead fund.', bn: 'Collections-এ ক্লায়েন্টের কাছ থেকে পাওয়া টাকা তাদের ইনভয়েসের বিপরীতে লেখা হয়। প্রতিটির পনেরো শতাংশ ওভারহেড ফান্ডে যায়।', do: ui => ui.openFirst('/d/collection') },
+      { en: 'Reports has the trial balance, profit and loss, balance sheet, cash flow, receipts and payments, ledgers, day book, cash and bank books, and more.', bn: 'Reports-এ আছে ট্রায়াল ব্যালান্স, লাভ-ক্ষতি, ব্যালান্স শিট, ক্যাশ ফ্লো, রিসিটস অ্যান্ড পেমেন্টস, লেজার, ডে বুক, ক্যাশ ও ব্যাংক বুক, আরও অনেক কিছু।', do: ui => ui.go('/accounts/reports') },
+      { en: 'Open a report and set the dates. Every report downloads to Excel.', bn: 'রিপোর্ট খুলে তারিখ দিন। প্রতিটি রিপোর্ট Excel-এ ডাউনলোড করা যায়।', do: async ui => { await ui.click('text=Trial balance'); await ui.point('table'); } },
+      { en: 'The overhead fund page shows the balance, money in and out by month, and the expected spend next month.', bn: 'ওভারহেড ফান্ড পেজে দেখা যায় ব্যালান্স, মাস অনুযায়ী টাকা আসা-যাওয়া, আর আগামী মাসে সম্ভাব্য খরচ।', do: ui => ui.go('/accounts/overhead') },
+      { en: 'Fixed assets are recorded at cost. Use Depreciate up to, usually at the year end, to post the depreciation.', bn: 'স্থায়ী সম্পদ কেনা দামে লেখা হয়। সাধারণত বছরের শেষে Depreciate up to চেপে অবচয় হিসাব করুন।', do: ui => ui.openFirst('/d/fixed_asset') },
+      { en: 'Bank reconciliation marks each bank entry as cleared when it shows on the statement.', bn: 'ব্যাংক রিকনসিলিয়েশনে প্রতিটি ব্যাংক এন্ট্রি স্টেটমেন্টে দেখা গেলে ক্লিয়ার্ড হিসেবে চিহ্নিত করা হয়।', do: ui => ui.go('/accounts/reconcile') },
+      { en: 'Cheques, staff advances, expense claims, budgets and letters of credit are in the Accounts menu too.', bn: 'চেক, স্টাফ অ্যাডভান্স, খরচের দাবি, বাজেট আর এলসি-ও Accounts মেনুতে আছে।', do: ui => ui.point('aside >> text=Cheque register') },
+    ],
+  },
+  {
+    name: '09-hr', title: 'HIVE ERP: Payroll and HR', steps: [
+      { en: 'Payroll and HR covers staff records, attendance, leave, conveyance, field tracking and salaries.', bn: 'Payroll & HR-এ আছে কর্মীদের তথ্য, হাজিরা, ছুটি, যাতায়াত ভাতা, ফিল্ড ট্র্যাকিং আর বেতন।', do: ui => ui.go('/dash/hr') },
+      { en: 'Each employee record has the department, salary parts and the sign-in account.', bn: 'প্রতিটি কর্মীর রেকর্ডে আছে বিভাগ, বেতনের অংশগুলো আর সাইন-ইন অ্যাকাউন্ট।', do: ui => ui.openFirst('/d/employee') },
+      { en: 'Tick track location on duty for field staff. After they agree in the phone app, their location is sent every five minutes while they are checked in.', bn: 'ফিল্ড স্টাফের জন্য track location on duty টিক দিন। তারা ফোনের অ্যাপে সম্মতি দিলে, চেক-ইন থাকা অবস্থায় প্রতি পাঁচ মিনিটে তাদের লোকেশন পাঠানো হয়।', do: ui => ui.point(L('Track location')) },
+      { en: 'Live locations shows everyone on duty on a map, and warns when a field phone stops sending.', bn: 'Live locations-এ ডিউটিতে থাকা সবাইকে ম্যাপে দেখা যায়, আর কোনো ফিল্ড ফোন লোকেশন পাঠানো বন্ধ করলে সতর্ক করে।', do: ui => ui.go('/hr/location') },
+      { en: 'Earned leave needs a cover colleague. The cover agrees first, then the head of the cover\'s department, then HR.', bn: 'আর্নড লিভের জন্য একজন কভার সহকর্মী লাগে। প্রথমে কভার সম্মতি দেন, তারপর কভারের বিভাগীয় প্রধান, তারপর HR।', do: ui => ui.openFirst('/d/leave_application') },
+      { en: 'If the applicant heads a department, the cover agrees and then the Director approves.', bn: 'আবেদনকারী নিজে বিভাগীয় প্রধান হলে, কভার সম্মতি দেওয়ার পর Director অনুমোদন দেন।', do: ui => ui.point(L('Cover')) },
+      { en: 'Conveyance routes is HR\'s fare list: from, to, by what, and the amount. Employees pick from this list.', bn: 'Conveyance routes হলো HR-এর ভাড়ার তালিকা: কোথা থেকে, কোথায়, কীসে, আর কত টাকা। কর্মীরা এই তালিকা থেকে বেছে নেন।', do: ui => ui.go('/d/conveyance_route') },
+      { en: 'A payroll run makes the salary sheet for a month from attendance, leave, loans and bonuses.', bn: 'Payroll run হাজিরা, ছুটি, লোন আর বোনাস থেকে এক মাসের বেতনের শিট তৈরি করে।', do: ui => ui.openFirst('/d/payroll_run') },
+      { en: 'Payroll by employee shows one person\'s pay month by month, with the payslips.', bn: 'Payroll by employee-তে একজনের বেতন মাস অনুযায়ী দেখা যায়, বেতনের স্লিপসহ।', do: ui => ui.go('/hr/pay') },
+    ],
+  },
+  {
+    name: '10-my-page', title: 'HIVE ERP: My page, check-in, leave and conveyance', steps: [
+      { en: 'Every employee has My page, for their own attendance, leave, conveyance and payslips.', bn: 'প্রত্যেক কর্মীর একটি My page আছে, নিজের হাজিরা, ছুটি, যাতায়াত ভাতা আর বেতনের স্লিপের জন্য।', do: ui => ui.go('/me') },
+      { en: 'To check in, click Check in or out. Allow the location when the browser asks.', bn: 'চেক-ইন করতে Check in / out চাপুন। ব্রাউজার জিজ্ঞেস করলে লোকেশনের অনুমতি দিন।', do: ui => ui.click('text=Check in / out') },
+      { en: 'You can only check in within the radius of your project site, or of the office if you are not on a project team.', bn: 'আপনি শুধু আপনার প্রজেক্ট সাইটের রেডিয়াসের মধ্যে থেকে চেক-ইন করতে পারবেন, আর প্রজেক্ট টিমে না থাকলে অফিসের রেডিয়াসে।', do: ui => ui.point('.main button.big-btn') },
+      { en: 'Field staff use the HIVE Field phone app instead. It checks in and out, and shares the location while on duty only.', bn: 'ফিল্ড স্টাফ এর বদলে HIVE Field ফোন অ্যাপ ব্যবহার করেন। এটি চেক-ইন ও চেক-আউট করে, আর শুধু ডিউটির সময় লোকেশন শেয়ার করে।', do: null },
+      { en: 'To apply for leave, choose the type and the dates. For earned leave, also choose the colleague who covers for you.', bn: 'ছুটির আবেদন করতে ধরন আর তারিখ বেছে নিন। আর্নড লিভ হলে যে সহকর্মী আপনার কাজ সামলাবেন তাকেও বেছে নিন।', do: async ui => { await ui.go('/me'); await ui.point('h3:has-text("Apply for leave")'); } },
+      { en: 'For conveyance, choose where you went from and to. The amount comes from HR\'s fare list. Add the trips and the purpose, then submit.', bn: 'যাতায়াত ভাতার জন্য কোথা থেকে কোথায় গিয়েছেন তা বেছে নিন। টাকার অঙ্ক আসে HR-এর ভাড়ার তালিকা থেকে। কতবার গিয়েছেন আর উদ্দেশ্য লিখে জমা দিন।', do: async ui => { await ui.scroll(500); await ui.point('h3:has-text("Conveyance bill")'); } },
+      { en: 'My requests shows where each request stands. Payslips open once the payroll is approved.', bn: 'My requests-এ প্রতিটি আবেদনের অবস্থা দেখা যায়। বেতন অনুমোদনের পর Payslips খোলা যায়।', do: async ui => { await ui.scroll(500); await ui.point('h3:has-text("My requests")'); } },
+    ],
+  },
+  {
+    name: '11-settings', title: 'HIVE ERP: Settings', steps: [
+      { en: 'Settings is for administrators: the company, users, roles and approval chains.', bn: 'Settings অ্যাডমিনিস্ট্রেটরদের জন্য: কোম্পানি, ইউজার, রোল আর অনুমোদনের ধাপ।', do: ui => ui.go('/settings') },
+      { en: 'Company settings has the name, address, BIN and bank details printed on invoices.', bn: 'Company settings-এ আছে কোম্পানির নাম, ঠিকানা, BIN আর ইনভয়েসে ছাপা ব্যাংকের তথ্য।', do: ui => ui.point(L('Bank details')) },
+      { en: 'Here also are the default VAT and AIT, the default overhead fund percent, office hours, and the office check-in radius.', bn: 'এখানে আরও আছে ডিফল্ট VAT ও AIT, ডিফল্ট ওভারহেড ফান্ড শতাংশ, অফিসের সময়, আর অফিসের চেক-ইন রেডিয়াস।', do: async ui => { await ui.point(L('Overhead fund')); await ui.wait(1200); await ui.point(L('Office check-in radius')); } },
+      { en: 'On-duty location every sets how often field phones send their location. Five minutes is the default.', bn: 'On-duty location every দিয়ে ঠিক হয় ফিল্ড ফোন কত পরপর লোকেশন পাঠাবে। ডিফল্ট পাঁচ মিনিট।', do: ui => ui.point(L('On-duty location')) },
+      { en: 'Users: add a person, give them roles, and link them to their employee record.', bn: 'Users-এ নতুন কাউকে যোগ করুন, তাকে রোল দিন, আর তার কর্মী রেকর্ডের সাথে যুক্ত করুন।', do: ui => ui.go('/settings/users') },
+      { en: 'Roles sets what each role can view, create, edit, delete and print in each module.', bn: 'Roles-এ ঠিক করা হয় প্রতিটি রোল কোন মডিউলে কী দেখতে, তৈরি করতে, বদলাতে, মুছতে আর প্রিন্ট করতে পারবে।', do: ui => ui.go('/settings/roles') },
+      { en: 'Approval chains sets who signs each kind of document, in what order, and above what amount.', bn: 'Approval chains-এ ঠিক করা হয় কোন ডকুমেন্টে কে সই করবেন, কোন ক্রমে, আর কত টাকার উপরে।', do: ui => ui.go('/settings/approvals') },
+    ],
+  },
+];

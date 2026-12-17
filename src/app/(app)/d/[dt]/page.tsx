@@ -5,7 +5,7 @@ import { listDocs, linkOptions, optionKey } from '@/lib/docs';
 import { can } from '@/lib/auth';
 import { page } from '@/lib/server';
 import { PageHead, Status, show, isNum } from '@/components/ui';
-import { fmtDate } from '@/lib/util';
+import { fmtDate, lowerLabel } from '@/lib/util';
 
 export async function generateMetadata({ params }: { params: Promise<{ dt: string }> }) {
   const { dt } = await params;
@@ -29,7 +29,7 @@ export default async function List({ params, searchParams }: { params: Promise<{
     <div className="page">
       <PageHead title={dt.plural}>
         <a className="btn ghost sm" href={`/api/export/${key}?${new URLSearchParams(sp)}`}>Export to Excel</a>
-        {!dt.noCreate && can(me, dt.module, 'create') && <Link className="btn pri" href={`/d/${key}/new`}>New {dt.label.toLowerCase()}</Link>}
+        {!dt.noCreate && can(me, dt.module, 'create') && <Link className="btn pri" href={`/d/${key}/new`}>New {lowerLabel(dt.label)}</Link>}
       </PageHead>
       <form className="filters">
         <input type="search" name="q" defaultValue={sp.q ?? ''} placeholder={`Search ${dt.plural.toLowerCase()}…`} aria-label="Search" />

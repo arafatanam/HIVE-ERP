@@ -19,3 +19,6 @@ next-env.d.ts
 .open-next/
 .wrangler/
 .dev.vars*
+
+# Tutorial videos are large; they live in the project folder, not in git.
+tutorials/**/*.mp4

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import DateInput from '@/components/DateInput';
 import { notFound } from 'next/navigation';
 import { page } from '@/lib/server';
 import { buildReport, reportFilters, REPORTS } from '@/lib/account-reports';
@@ -27,8 +28,8 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <a className="btn" href={`/api/reports/accounts/${r}?${new URLSearchParams(sp)}`}>Excel</a>
         </PageHead>
         <form className="filters">
-          {rep.filters.includes('dates') && <><label>From<input type="date" name="from" defaultValue={sp.from ?? fy.from} /></label><label>To<input type="date" name="to" defaultValue={sp.to ?? today()} /></label></>}
-          {rep.filters.includes('asOf') && <label>As of<input type="date" name="asOf" defaultValue={sp.asOf ?? today()} /></label>}
+          {rep.filters.includes('dates') && <><label>From<DateInput name="from" defaultValue={sp.from ?? fy.from} /></label><label>To<DateInput name="to" defaultValue={sp.to ?? today()} /></label></>}
+          {rep.filters.includes('asOf') && <label>As of<DateInput name="asOf" defaultValue={sp.asOf ?? today()} /></label>}
           {rep.filters.includes('account') && <label>Account<select name="account" defaultValue={sp.account ?? ''}><option value="">{r === 'general-ledger' ? 'Choose…' : 'All'}</option>{accs.map(a => <option key={a.id} value={a.id}>{a.no} {a.name}</option>)}</select></label>}
           {rep.filters.includes('party') && <label>Client / supplier<select name="party" defaultValue={sp.party ?? ''}><option value="">Choose…</option>{f.parties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {rep.filters.includes('project') && <label>Project<select name="project" defaultValue={sp.project ?? ''}><option value="">Whole company</option>{f.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}

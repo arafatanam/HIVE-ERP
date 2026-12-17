@@ -118,9 +118,9 @@ export const cheque: Doctype = {
     date('cleared_on', 'Cleared / bounced on', { readOnly: true }),
   ],
   actions: [
-    { key: 'clear', label: 'Mark cleared', primary: true, input: { label: 'Cleared on (YYYY-MM-DD)', type: 'date', required: true }, show: d => d.status === 'Pending',
+    { key: 'clear', label: 'Mark cleared', primary: true, input: { label: 'Cleared on', type: 'date', required: true }, show: d => d.status === 'Pending',
       async run({ q }, d, on) { await q.query(`UPDATE cheque SET status = 'Cleared', cleared_on = $1, locked = true WHERE id = $2`, [on, d.id]); } },
-    { key: 'bounce', label: 'Mark bounced', danger: true, input: { label: 'Bounced on (YYYY-MM-DD)', type: 'date', required: true }, show: d => d.status === 'Pending',
+    { key: 'bounce', label: 'Mark bounced', danger: true, input: { label: 'Bounced on', type: 'date', required: true }, show: d => d.status === 'Pending',
       async run({ q }, d, on) { await q.query(`UPDATE cheque SET status = 'Bounced', cleared_on = $1, locked = true WHERE id = $2`, [on, d.id]); } },
   ],
 };
@@ -178,3 +178,41 @@ export const lc: Doctype = {
       await q.query(`UPDATE lc SET status = 'Settled', locked = true WHERE id = $1`, [d.id]);
     } }],
 };
+
+/** A fixed asset: bought (from cash/bank, or already in the books), then written down by the reducing-balance
+ *  method at its yearly rate (Bangladesh tax practice), day by day up to each depreciation run. */
+export const fixedAsset: Doctype = {
+  key: 'fixed_asset', table: 'fixed_asset', label: 'Fixed asset', plural: 'Fixed assets', module: 'accounts', prefix: 'FA', titleField: 'name',
+  approval: true, amountField: 'cost', statuses: ['Draft', 'In approval', 'Approved', 'Disposed', 'Rejected', 'Cancelled'],
+  fields: [
+    data('name', 'Asset', { required: true, inList: true, wide: true }),
+    account('asset_account', 'Group', { required: true, inList: true, linkFilter: `NOT is_group AND code LIKE '15%' AND code <> '1590'` }),
+    date('purchase_date', 'Bought on', { required: true, default: 'today', inList: true }),
+    currency('cost', 'Cost', { required: true, inList: true }),
+    percent('rate_pct', 'Depreciation a year (%)', { required: true, help: 'Reducing balance. Usual rates: furniture 10, computers 30, vehicles 20, machinery 20.' }),
+    account('paid_from', 'Paid from', { linkFilter: `NOT is_group AND sub_type IN ('Cash','Bank')`, help: 'Leave empty if the purchase is already in the books (e.g. through a supplier bill).' }),
+    data('location', 'Kept at'),
+    currency('depreciation', 'Depreciation to date', { readOnly: true, inList: true }),
+    date('depreciated_to', 'Depreciated up to', { readOnly: true }),
+    remarks(),
+  ],
+  validate(_c, d) { if (Number(d.cost) <= 0) throw new UserError('The cost must be above 0.'); },
+  async onApproved({ q }, d) {
+    if (d.paid_from) await postGl(q, { doctype: 'fixed_asset', id: d.id, no: d.no, date: d.purchase_date }, [
+      { account: d.asset_account, debit: d.cost, remarks: d.name }, { account: d.paid_from, credit: d.cost, remarks: d.name }]);
+  },
+  actions: [{ key: 'depreciate', label: 'Depreciate up to…', primary: true, input: { label: 'Up to (usually the year end)', type: 'date', required: true }, show: d => d.status === 'Approved',
+    async run(ctx, d, upTo) { await depreciate(ctx.q, d, upTo!); } }],
+};
+
+export async function depreciate(q: import('@/db').Q, d: Row, upTo: string) {
+  const from = String(d.depreciated_to ?? d.purchase_date).slice(0, 10);
+  const days = Math.round((Date.parse(upTo) - Date.parse(from)) / 86_400_000);
+  if (days <= 0) throw new UserError(`Already depreciated up to ${from}.`);
+  const amount = m2(D(d.cost).minus(D(d.depreciation)).mul(D(d.rate_pct).div(100)).mul(days).div(365));
+  await postGl(q, { doctype: 'fixed_asset', id: d.id, no: d.no, date: upTo }, [
+    { account: await acct(q, 'depreciation'), debit: amount, remarks: `${d.name}: ${days} days at ${Number(d.rate_pct)}%` },
+    { account: await acct(q, 'accum_depreciation'), credit: amount, remarks: d.name }]);
+  await q.query(`UPDATE fixed_asset SET depreciation = COALESCE(depreciation,0) + $1, depreciated_to = $2 WHERE id = $3`, [amount, upTo, d.id]);
+  return amount;
+}

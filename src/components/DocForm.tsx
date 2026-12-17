@@ -1,5 +1,6 @@
 'use client';
 // The generic document form: header fields, child grids, live totals, save, and the approval-edit remark.
+import DateInput from '@/components/DateInput';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { compute } from '@/lib/calc';
@@ -47,7 +48,7 @@ function Input({ f, v, set, opts, small }: { f: FieldDef; v: any; set: (v: any, 
       );
     }
     case 'text': return <textarea {...common} rows={small ? 2 : 3} value={v ?? ''} onChange={e => set(e.target.value)} />;
-    case 'date': return <input {...common} type="date" value={v ? String(v).slice(0, 10) : ''} onChange={e => set(e.target.value || null)} />;
+    case 'date': return <DateInput aria-label={common['aria-label']} required={common.required} value={v ? String(v).slice(0, 10) : ''} onChange={x => set(x)} />;
     case 'datetime': {
       const local = v ? new Date(new Date(v).getTime() - new Date(v).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
       return <input {...common} type="datetime-local" value={local} onChange={e => set(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
@@ -139,6 +140,8 @@ export default function DocForm(p: {
           {(ed || isNew) && <button className="btn pri" disabled={busy || (!dirty && !isNew)} onClick={() => start(async () => { await save(); })}>{busy ? 'Saving…' : isNew ? 'Create' : 'Save'}</button>}
           {dirty && !isNew && <button className="btn ghost sm" onClick={() => { setDoc(() => { const b = { ...saved.current! }; for (const c of meta.children) b[c.name] = (b[c.name] as Row[]).map(tag); return b; }); setDirty(false); setErr(''); }}>Discard changes</button>}
           {!isNew && <a className="btn ghost sm" href={`/print/${meta.key}/${p.doc!.id}`} target="_blank">Print</a>}
+          {!isNew && meta.module === 'accounts' && !['Draft', 'In approval', 'Rejected'].includes(p.doc!.status) && <a className="btn ghost sm" href={`/api/voucher/${meta.key}/${p.doc!.id}`} target="_blank" rel="noreferrer">Print voucher</a>}
+          {!isNew && meta.key === 'client_invoice' && <a className="btn sm" href={`/api/invoice/${p.doc!.id}`}>Download {p.doc!.bill_type === 'Advance' ? 'advance invoice' : 'invoice'} (PDF)</a>}
         </div>
         {!isNew && (
           <div className="row">
@@ -170,6 +173,7 @@ export default function DocForm(p: {
                 </label>
               );
             }),
+            ed && s.fields.some(f => f.name === 'lng') && s.fields.some(f => f.name === 'lat') ? <GpsButton key={`gps${si}`} set={(lat, lng) => { setDirty(true); setDoc(d => ({ ...d, lat, lng })); }} /> : null,
           ])}
         </div>
       </div>
@@ -226,5 +230,27 @@ export default function DocForm(p: {
         </div>
       )}
     </>
+  );
+}
+
+/** Fill latitude and longitude from where this phone or laptop is now (stand on site and press it), or from a pasted Google Maps link. */
+function GpsButton({ set }: { set: (lat: string, lng: string) => void }) {
+  const [msg, setMsg] = useState('');
+  const here = () => {
+    setMsg('Finding you…');
+    navigator.geolocation?.getCurrentPosition(
+      p => { set(p.coords.latitude.toFixed(6), p.coords.longitude.toFixed(6)); setMsg(`Set (accurate to about ${Math.round(p.coords.accuracy)} m). Save to keep it.`); },
+      e => setMsg(e.code === 1 ? 'Allow location for this site in the browser.' : 'Could not get the location.'), { enableHighAccuracy: true, timeout: 20000 });
+  };
+  const paste = (t: string) => {
+    const m = t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/) ?? t.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/);
+    if (m) { set(Number(m[1]).toFixed(6), Number(m[2]).toFixed(6)); setMsg('Set from the link. Save to keep it.'); } else if (t) setMsg('No coordinates found in that text.');
+  };
+  return (
+    <div className="wide row" style={{ gap: 8, alignItems: 'center' }}>
+      <button type="button" className="btn sm" onClick={here}>📍 Use my current location</button>
+      <input placeholder="…or paste a Google Maps link or “23.78, 90.41”" onChange={e => paste(e.target.value)} style={{ maxWidth: 380 }} aria-label="Paste map coordinates" />
+      {msg && <span className="help">{msg}</span>}
+    </div>
   );
 }

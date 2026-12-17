@@ -208,12 +208,10 @@ body:has(#savebar:not([hidden])) #toast { bottom: 82px; }
 .signin .btn { width: 100%; }
 
 /* Floating save bar for project edits */
-.savebar { position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 22px; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 8px 8px 8px 20px; box-shadow: 0 10px 30px rgba(22, 16, 12, .22); animation: rise .3s var(--ease) both; }
+.savebar { position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 22px; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--panel); color: var(--ink); border: 1px solid var(--orange); border-left: 5px solid var(--orange); border-radius: 14px; padding: 8px 8px 8px 18px; box-shadow: 0 12px 32px rgba(154, 82, 0, .18); animation: rise .3s var(--ease) both; }
 .savebar[hidden] { display: none; }
-.savebar span { font-size: 14px; white-space: nowrap; }
-.savebar .btn { min-height: 36px; border-radius: 999px; padding-inline: 16px; }
-.savebar .btn.ghost { color: var(--bg); border-color: rgba(250, 246, 241, .35); background: transparent; }
-.savebar .btn.ghost:hover { background: rgba(250, 246, 241, .1); }
+.savebar span { font-size: 14px; white-space: nowrap; font-weight: 500; color: var(--orange-ink); }
+.savebar .btn { min-height: 36px; border-radius: 10px; padding-inline: 16px; }
 .savebar .btn.pri { background: var(--orange); border-color: var(--orange); color: var(--ink); }
 
 /* Activity log details */
@@ -406,3 +404,48 @@ a.hb-row:hover, a.hb-row:focus-visible { background: var(--sand); }
 .dash { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
 .dash .span2 { grid-column: span 2; }
 @media (max-width: 1100px) { .dash { grid-template-columns: minmax(0, 1fr); } .dash .span2 { grid-column: auto; } }
+
+/* dd-mm-yyyy date box with a calendar button (components/DateInput.tsx) */
+.date-input { position: relative; display: inline-flex; align-items: center; width: 100%; }
+.date-input > input:first-child { width: 100%; padding-right: 38px; }
+.date-input .date-btn { position: absolute; right: 4px; border: 0; background: none; cursor: pointer; padding: 4px 6px; font-size: 15px; line-height: 1; }
+.date-input .date-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+
+/* A table row whose first cell holds a link opens it from anywhere in the row (stretched link, so
+   middle-click and "open in new tab" still work). Other links and controls in the row stay on top. */
+tbody tr:has(> td:first-child a[href]) { position: relative; cursor: pointer; }
+tbody tr:has(> td:first-child a[href]):hover > td { background: var(--sand); }
+tbody tr > td:first-child a[href]::after { content: ''; position: absolute; inset: 0; }
+tbody tr > td:not(:first-child) :is(a[href], button, input, select, textarea, label) { position: relative; z-index: 1; }
+@media print { tbody tr > td:first-child a[href]::after { display: none; } }
+
+/* Loading skeleton (app/(app)/loading.tsx) */
+.skel { background: linear-gradient(90deg, var(--sand) 25%, var(--sand2) 50%, var(--sand) 75%); background-size: 200% 100%; border-radius: var(--r); animation: skel 1.2s linear infinite; }
+@keyframes skel { to { background-position: -200% 0; } }
+
+/* Gantt: labelled date and project-day rows, days off, painting, item status */
+.gantt .hdr-date th { height: 32px; line-height: 1.05; position: sticky; }
+.gantt thead tr:nth-child(3) th { top: 58px; }
+.gantt .hdr-date .wd { display: block; font-size: 9px; color: var(--mute); font-weight: 400; }
+.gantt .hdr-pday th { background: var(--orange-bg); color: var(--orange-ink); font-size: 10px; font-weight: 600; }
+.gantt .hdr-pday th.fix, .gantt .hdr-date th.fix { text-align: right; font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+.gantt .hdr-pday th.fix { background: var(--orange-bg); color: var(--orange-ink); }
+.gantt th.off, .gantt td.day.off { background: #E9E3DB; }
+.gantt th.today { box-shadow: inset 0 -2px 0 var(--orange); }
+.gantt .offx { display: none; position: absolute; top: -2px; right: -3px; width: 15px; height: 15px; padding: 0; border: 0; border-radius: 50%; background: var(--red); color: #fff; font-size: 11px; line-height: 15px; cursor: pointer; z-index: 5; }
+.gantt .hdr-date th:hover .offx, .gantt .offx:focus-visible { display: block; }
+.gantt .hdr-date th.off .offx { background: var(--green); }
+.gantt th.fix[colspan] { min-width: 330px; }
+.gantt .gi { display: flex; gap: 6px; align-items: baseline; }
+.gantt .gd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+.gantt .gs { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 999px; background: var(--sand); color: var(--mute); margin-right: 4px; }
+.gantt .gs.late { background: var(--red-bg); color: var(--red); } .gantt .gs.early, .gantt .gs.done { background: var(--green-bg); color: var(--green); }
+.gantt .gs.crit { background: #FBE9E7; color: var(--red); }
+.gantt .gs:empty { display: none; }
+.gantt .plan.crit { outline: 1.5px solid var(--red); outline-offset: -1px; }
+.gantt.painting td.day { cursor: crosshair; touch-action: none; user-select: none; }
+.gantt.painting td.day:hover { background: var(--orange-bg); }
+.gantt-tools { padding: 8px; position: sticky; left: 0; }
+.chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer; }
+.chip > input { margin: 0; width: auto; min-height: 0; padding: 0; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; }

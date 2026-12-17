@@ -37,7 +37,7 @@ export default async function Dashboard() {
 
   let money: null | {
     pos: Awaited<ReturnType<typeof positions>>; fund: Awaited<ReturnType<typeof overheadFund>>;
-    flow: { label: string; title: string; values: number[]; href: string }[]; age: { label: string; value: number }[]; collected: number;
+    flow: { label: string; title: string; values: number[]; href: string }[]; age: { label: string; value: number }[]; collected: number; lastMonth: number;
   } = null;
   if (seeMoney) {
     const months = monthsBack(thisMonth, 12);
@@ -48,7 +48,9 @@ export default async function Dashboard() {
     const flow = months.map(m => ({ label: monthName(m), title: monthName(m, true), values: [Number(by.get(m)?.i) || 0, Number(by.get(m)?.o) || 0], href: `/accounts/reports/cash-flow?from=${m}-01&to=${end(m)}` }));
     const a = await ageing(q, 'Receivable', t);
     const age = a.buckets.map((b, i) => ({ label: `${b} days`, value: a.rows.reduce((s, r) => s + r.buckets[i], 0) }));
-    money = { pos: await positions(q), fund: await overheadFund(q), flow, age, collected: flow.at(-1)!.values[0] };
+    const prev = months.at(-2)!;
+    const lastMonth = Number((await q.one(`SELECT COALESCE(SUM(amount), 0) v FROM collection WHERE status = 'Approved' AND to_char(date, 'YYYY-MM') = $1`, [prev]))!.v);
+    money = { pos: await positions(q), fund: await overheadFund(q), flow, age, collected: flow.at(-1)!.values[0], lastMonth };
   }
 
   const counts = new Map<string, number>();
@@ -67,6 +69,8 @@ export default async function Dashboard() {
         {money && <>
           <Kpi label="Cash and bank" value={tk(money.pos.cash + money.pos.bank)} sub={`Cash ${tk(money.pos.cash)} · Bank ${tk(money.pos.bank)}`} href="/accounts/reports/cash-book" />
           <Kpi label="Collected this month" value={tk(money.collected)} sub="Into cash and bank" href="/d/collection" />
+          <Kpi label="Collected last month" value={tk(money.lastMonth)} sub={`Approved collections in ${monthName(monthsBack(thisMonth, 2)[0], true)}`} href="/d/collection" />
+          <Kpi label="Projected collection" value={tk(money.fund.projection[0].total)} sub={`This month · next month ${tk(money.fund.projection[1].total)}`} href="/accounts/overhead" />
           <Kpi label="Clients owe us" value={tk(money.pos.receivable)} sub={`We owe suppliers ${tk(money.pos.payable)}`} href="/accounts/reports/ageing?kind=Receivable" />
           <Kpi label="Overhead fund" value={tk(money.fund.balance)} sub={`+${tk(money.fund.projection.slice(0, 3).reduce((s, p) => s + p.provision, 0))} expected in 3 months`} href="/accounts/overhead" />
         </>}

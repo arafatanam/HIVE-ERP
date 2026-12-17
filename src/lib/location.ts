@@ -20,24 +20,41 @@ export async function sites(q: Q) {
   return list;
 }
 
-export async function nearest(q: Q, lat: number, lng: number) {
-  let best: (Awaited<ReturnType<typeof sites>>[number] & { distance: number }) | null = null;
-  for (const s of await sites(q)) { const d = metres({ lat, lng }, s); if (!best || d < best.distance) best = { ...s, distance: d }; }
+type Site = Awaited<ReturnType<typeof sites>>[number];
+export function nearestOf(list: Site[], lat: number, lng: number) {
+  let best: (Site & { distance: number }) | null = null;
+  for (const s of list) { const d = metres({ lat, lng }, s); if (!best || d < best.distance) best = { ...s, distance: d }; }
   return best ? { ...best, inside: best.distance <= best.radius } : null;
+}
+export const nearest = async (q: Q, lat: number, lng: number) => nearestOf(await sites(q), lat, lng);
+
+/** Where someone may check in: the sites of the running projects whose team they are on (or run); else the office and stores. */
+export async function allowedSites(q: Q, userId: number) {
+  const all = await sites(q);
+  const mine = new Set((await q.query(`SELECT p.id FROM project p WHERE p.status IN ('Starting soon','Running','Hold','Ready to hand over')
+    AND (p.incharge = $1 OR EXISTS (SELECT 1 FROM project_team t WHERE t.parent_id = p.id AND t.member = $1))`, [userId])).map(r => r.id));
+  const proj = all.filter(s => s.kind === 'project' && mine.has(s.id));
+  return proj.length ? proj : all.filter(s => s.kind !== 'project');
 }
 
 /** Dhaka wall-clock "HH:MM" of an instant. */
 const dhakaTime = (iso: string) => new Date(Date.parse(iso) + 6 * 3600_000).toISOString().slice(11, 16);
 
-export interface Fix { lat: number; lng: number; accuracy?: number | null; note?: string | null }
+export interface Fix { lat: number; lng: number; accuracy?: number | null; note?: string | null; at?: string | null }
 
 export async function recordLocation(q: Q, userId: number, kind: 'in' | 'out' | 'ping', f: Fix) {
   if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng) || Math.abs(f.lat) > 90 || Math.abs(f.lng) > 180) throw new UserError('The location is not valid.');
   const u = await q.one(`SELECT u.employee_id, e.track_location, e.consent_on FROM users u LEFT JOIN employee e ON e.id = u.employee_id WHERE u.id = $1`, [userId]);
   if (!u?.employee_id) throw new UserError('Your sign-in is not linked to an employee record. Ask HR to link it.');
   if (kind === 'ping' && !(u.track_location && u.consent_on)) throw new UserError('Location tracking is off for you.');
-  const site = await nearest(q, f.lat, f.lng);
-  const now = new Date().toISOString(), day = today();
+  if (kind === 'ping' && !(await q.one(`SELECT 1 FROM attendance WHERE employee = $1 AND date = $2 AND check_in IS NOT NULL AND check_out IS NULL`, [u.employee_id, today()])))
+    throw new UserError('Not on duty: locations are only shared between check-in and check-out.');
+  // Check-in and check-out only count inside one of the person's sites (pings are recorded wherever they are).
+  const site = kind === 'ping' ? await nearest(q, f.lat, f.lng) : nearestOf(await allowedSites(q, userId), f.lat, f.lng);
+  if (kind !== 'ping' && site && !site.inside) throw new UserError(`You are ${Math.round(site.distance)} m from ${site.name}. Check ${kind} within ${site.radius} m of the site.`);
+  // The phone app queues points while offline and sends their real time (up to a day old).
+  const stamp = kind === 'ping' && f.at && Date.parse(f.at) > Date.now() - 86400_000 && Date.parse(f.at) <= Date.now() + 60_000 ? new Date(f.at).toISOString() : null;
+  const now = stamp ?? new Date().toISOString(), day = today();
   await q.query(`INSERT INTO location_pings (user_id, employee_id, at, kind, lat, lng, accuracy, site_id, site_kind, inside, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [userId, u.employee_id, now, kind, f.lat, f.lng, f.accuracy ?? null, site?.id ?? null, site?.kind ?? null, site?.inside ?? null, f.note ?? null]);
   if (kind === 'ping') return { site };

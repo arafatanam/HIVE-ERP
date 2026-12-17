@@ -1,5 +1,6 @@
 'use client';
 // Document actions (send for approval, sign, reject, custom steps), with a dialog when an action asks for input.
+import DateInput from '@/components/DateInput';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { documentAction, deleteDocument } from '@/app/actions';
@@ -48,7 +49,9 @@ export default function ActionBar({ dt, id, actions, canDelete, listHref, before
                   <select value={text} onChange={e => setText(e.target.value)} required={ask.input!.required} autoFocus>
                     <option value="">Choose…</option>{ask.input!.options.map(o => <option key={o}>{o}</option>)}
                   </select>
-                ) : ask.input!.type === 'date' || ask.input!.type === 'number' ? (
+                ) : ask.input!.type === 'date' ? (
+                  <DateInput value={text} onChange={v => setText(v ?? '')} required={ask.input!.required} />
+                ) : ask.input!.type === 'number' ? (
                   <input type={ask.input!.type} value={text} onChange={e => setText(e.target.value)} required={ask.input!.required} autoFocus />
                 ) : (
                   <textarea rows={3} value={text} onChange={e => setText(e.target.value)} required={ask.input!.required} autoFocus />

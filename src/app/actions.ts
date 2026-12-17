@@ -8,6 +8,7 @@ import { startSession, endSession, verifyPassword, requireUser, can } from '@/li
 import { getDoctype } from '@/doctypes';
 import { saveDoc, runAction, deleteDoc, loadDoc, assertCanSee } from '@/lib/docs';
 import { act, type Result } from '@/lib/server';
+import { namedApprover } from '@/lib/approvals';
 import { UserError } from '@/doctypes/types';
 
 export async function login(_: unknown, form: FormData): Promise<string | null> {
@@ -37,7 +38,11 @@ export async function documentAction(dtKey: string, id: number, action: string, 
   const dt = getDoctype(dtKey);
   // Signing is open to the approver whatever their module rights; everything else needs edit rights.
   const signing = ['_approve', '_reject', '_withdraw'].includes(action);
-  return act(ctx => runAction(ctx, dtKey, id, action, input), [dt.module, signing ? 'view' : 'edit']);
+  if (!signing) return act(ctx => runAction(ctx, dtKey, id, action, input), [dt.module, 'edit']);
+  return act(async ctx => {
+    if (!can(ctx.me, dt.module, 'view') && !(await namedApprover(ctx.q, dtKey, id, ctx.user.id))) throw new UserError(`You don't have permission to do that.`);
+    return runAction({ ...ctx, viewer: { ...ctx.viewer, own_projects_only: false } }, dtKey, id, action, input);
+  });
 }
 
 export async function deleteDocument(dtKey: string, id: number): Promise<Result<void>> {

@@ -18,16 +18,17 @@ export default async function OverheadFund() {
   return (
     <div className="page">
       <PageHead title="Overhead fund" crumbs={[{ href: '/accounts/reports', label: 'Accounts' }]}>
-        <Link className="btn ghost" href="/settings">Change the % in Settings</Link>
+        <Link className="btn ghost" href="/settings">Default % in Settings</Link>
       </PageHead>
       <p className="lead" style={{ marginTop: -8, marginBottom: 18 }}>
-        {f.pct}% of every approved collection goes into the overhead fund. Head-office costs (expenses with no project) are paid from it.
+        Each project puts its own share of every approved collection into the overhead fund ({f.pct}% unless the project sets another). Head-office costs (expenses with no project) are paid from it.
       </p>
       <div className="kpis">
         <div className="card dark"><span>In the fund now</span><b>{tk(f.balance)}</b><small>{f.balance < 0 ? 'Overspent: costs are ahead of the fund' : f.start ? `Since ${monthName(f.start, true)}` : 'Nothing collected yet'}</small></div>
-        <div className="card"><span>Put in so far</span><b>{tk(f.totalIn)}</b><small>{f.pct}% of collections</small></div>
+        <div className="card"><span>Put in so far</span><b>{tk(f.totalIn)}</b><small>Each project&apos;s % of its collections</small></div>
         <div className="card"><span>Spent on overhead</span><b>{tk(f.totalOut)}</b><small>Expenses with no project</small></div>
         <div className="card"><span>Expected in the next 3 months</span><b>{tk(next3)}</b><small>{tk(f.projected)} over 6 months</small></div>
+        <div className="card"><span>Expected spend next month</span><b>{tk(f.expectedOut)}</b><small>Average of {monthName(f.expectedOutMonths[0])}–{monthName(f.expectedOutMonths[2])} · {tk(f.projection[1]?.provision ?? 0)} coming in</small></div>
       </div>
       <div className="two">
         <div className="sheet">
@@ -38,7 +39,7 @@ export default async function OverheadFund() {
         <div className="sheet">
           <header><h3>Projected provision</h3><span className="help">From bills still to collect and project value not yet billed</span></header>
           <Columns series={['From open bills', 'From unbilled work']}
-            rows={f.projection.map(p => ({ label: monthName(p.month), title: monthName(p.month, true), values: [p.bills * f.pct / 100, p.unbilled * f.pct / 100] }))} />
+            rows={f.projection.map(p => ({ label: monthName(p.month), title: monthName(p.month, true), values: [p.billsProvision, p.unbilledProvision] }))} />
         </div>
       </div>
       <div className="two">

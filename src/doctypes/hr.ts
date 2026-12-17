@@ -15,7 +15,8 @@ export const holiday: Doctype = {
 export const leaveType: Doctype = {
   key: 'leave_type', table: 'leave_type', label: 'Leave type', plural: 'Leave types', module: 'hr', titleField: 'name',
   defaultStatus: 'Active', editableStatuses: ['Active'], order: 't.name',
-  fields: [data('name', 'Leave type', { required: true, inList: true }), int('days_per_year', 'Days per year', { inList: true }), check('paid', 'Paid', { default: true, inList: true })],
+  fields: [data('name', 'Leave type', { required: true, inList: true }), int('days_per_year', 'Days per year', { inList: true }), check('paid', 'Paid', { default: true, inList: true }),
+    check('needs_cover', 'Needs a cover colleague (who agrees first)', { inList: true, help: 'Earned leave: the cover agrees, then the head of the cover\'s department (the Director when the applicant heads a department).' })],
 };
 
 export async function leaveTaken(q: import('@/db').Q, emp: number, type: number, year: string, exceptId = 0) {
@@ -34,14 +35,32 @@ export const leaveApplication: Doctype = {
     float('days', 'Days', { readOnly: true, inList: true }),
     float('balance', 'Balance before this', { readOnly: true }),
     data('reason', 'Reason', { required: true, wide: true }),
+    link('cover', 'Cover (colleague doing the work meanwhile)', 'employee', { inList: true }),
   ],
   async validate({ q }, d) {
     if (d.to_date < d.from_date) throw new UserError('The leave ends before it starts.');
+    if ((await q.one(`SELECT needs_cover FROM leave_type WHERE id = $1`, [d.leave_type]))?.needs_cover) {
+      if (!d.cover) throw new UserError('This leave needs a cover: choose the colleague who will do the work meanwhile.');
+      if (Number(d.cover) === Number(d.employee)) throw new UserError('The cover must be someone else.');
+    }
     d.days = String(daysBetween(d.from_date, d.to_date) + 1);
     const t = await q.one(`SELECT days_per_year FROM leave_type WHERE id = $1`, [d.leave_type]);
     const taken = await leaveTaken(q, d.employee, d.leave_type, d.from_date.slice(0, 4), d.id ?? 0);
     d.balance = String((t?.days_per_year ?? 0) - taken);
     if (t?.days_per_year && Number(d.days) > Number(d.balance)) throw new UserError(`Only ${d.balance} day(s) of this leave are left this year.`);
+  },
+  // Cover first, then the cover's head of department; when the applicant heads a department, the Director instead.
+  async approvalSteps({ q }, d) {
+    if (!d.cover || !(await q.one(`SELECT needs_cover FROM leave_type WHERE id = $1`, [d.leave_type]))?.needs_cover) return [];
+    const c = await q.one(`SELECT e.full_name, e.user, dp.head, dp.name AS dept FROM employee e LEFT JOIN department dp ON dp.id = e.department WHERE e.id = $1`, [d.cover]);
+    if (!c?.user) throw new UserError(`${c?.full_name ?? 'The cover'} has no sign-in account, so cannot agree. Ask HR to link one.`);
+    const me = await q.one(`SELECT e.user FROM employee e WHERE e.id = $1`, [d.employee]);
+    const isHead = !!me?.user && !!(await q.one(`SELECT 1 FROM department WHERE head = $1`, [me.user]));
+    const steps: import('@/lib/approvals').Step[] = [{ label: `Cover: ${c.full_name} agrees`, user_id: c.user }];
+    if (isHead) steps.push({ label: 'Director', role: 'Director' });
+    else if (c.head && c.head !== c.user) steps.push({ label: `Head of ${c.dept}`, user_id: c.head });
+    else steps.push({ label: 'Director', role: 'Director' }); // the cover's department has no other head
+    return steps;
   },
   async onApproved({ q }, d) {
     // Leave days show as Leave in attendance.
@@ -90,6 +109,63 @@ export const movement: Doctype = {
     data('place', 'Place', { inList: true }),
     data('purpose', 'Purpose', { required: true, wide: true }),
   ],
+};
+
+/* ---------------- Conveyance ---------------- */
+export const CONVEYANCE_MODES = ['Rickshaw', 'CNG', 'Bus', 'Ride share (Uber/Pathao)', 'Train', 'Launch / boat', 'Company vehicle fuel', 'Other'];
+/** HR's fare list: from, to, how, and the amount paid for it. */
+export const conveyanceRoute: Doctype = {
+  key: 'conveyance_route', table: 'conveyance_route', label: 'Conveyance route', plural: 'Conveyance routes', module: 'hr', titleField: 'label',
+  defaultStatus: 'Active', statuses: ['Active', 'Inactive'], editableStatuses: ['Active', 'Inactive'], order: 't.from_place, t.to_place',
+  fields: [
+    data('from_place', 'From', { required: true, inList: true, filter: true }),
+    data('to_place', 'To', { required: true, inList: true }),
+    select('mode', 'By', CONVEYANCE_MODES, { required: true, inList: true, default: 'CNG' }),
+    currency('amount', 'Amount (one way)', { required: true, inList: true }),
+    check('both_ways', 'Same amount the other way', { default: true, inList: true }),
+    data('label', 'Route', { readOnly: true }),
+  ],
+  validate(_c, d) {
+    if (Number(d.amount) <= 0) throw new UserError('The amount must be above 0.');
+    d.label = `${String(d.from_place).trim()} ${d.both_ways ? '⇄' : '→'} ${String(d.to_place).trim()} (${d.mode})`;
+  },
+};
+
+/** An employee's conveyance bill: pick routes from HR's list; the amounts come from the list, not typed. */
+export const conveyanceClaim: Doctype = {
+  key: 'conveyance_claim', table: 'conveyance_claim', label: 'Conveyance bill', plural: 'Conveyance bills', module: 'hr', prefix: 'CV', titleField: 'purpose',
+  approval: true, amountField: 'total', projectField: 'project',
+  fields: [
+    employee({ required: true, inList: true, filter: true }),
+    pdate(),
+    project({ inList: true }),
+    data('purpose', 'Purpose', { required: true, wide: true }),
+    currency('total', 'Total', { sum: 'lines.amount', readOnly: true, inList: true }),
+  ],
+  children: [{ name: 'lines', label: 'Trips', table: 'conveyance_line', fields: [
+    date('date', 'Date', { required: true, default: 'today' }),
+    link('route', 'Route', 'conveyance_route', { required: true, linkFilter: `status = 'Active'` }),
+    int('trips', 'Trips', { default: 1 }),
+    currency('rate', 'Amount per trip', { readOnly: true }),
+    currency('amount', 'Amount', { calc: 'trips * rate', readOnly: true }),
+    data('note', 'Note'),
+  ] }],
+  async validate({ q }, d) {
+    for (const l of d.lines as Row[]) {
+      const r = await q.one(`SELECT amount FROM conveyance_route WHERE id = $1`, [l.route]);
+      if (!r) throw new UserError('Choose a route from the list.');
+      if (!(Number(l.trips) >= 1)) l.trips = 1;
+      l.rate = r.amount; l.amount = m2(D(r.amount).mul(l.trips));
+    }
+    d.total = m2((d.lines as Row[]).reduce((s, l) => s.plus(D(l.amount)), D(0)));
+  },
+  async onApproved({ q }, d) {
+    // Owed to the employee until Accounts pays it (with salary or in cash).
+    await postGl(q, { doctype: 'conveyance_claim', id: d.id, no: d.no, date: d.date }, [
+      { account: await acct(q, 'conveyance'), debit: d.total, project: d.project, remarks: d.purpose },
+      { account: await acct(q, 'employee_payable'), credit: d.total, employee: d.employee, project: d.project },
+    ]);
+  },
 };
 
 export const employeeLoan: Doctype = {

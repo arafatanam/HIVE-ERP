@@ -33,6 +33,7 @@ export async function applyLeave(form: FormData): Promise<Result<void>> {
   const r = await act(async ctx => {
     const id = await createDoc(ctx, 'leave_application', {
       employee: own(ctx.me), leave_type: Number(form.get('leave_type')), from_date: String(form.get('from_date')), to_date: String(form.get('to_date')), reason: String(form.get('reason') ?? '').trim(),
+      cover: form.get('cover') ? Number(form.get('cover')) : null,
     });
     await runAction(ctx, 'leave_application', id, '_submit');
   });
@@ -47,6 +48,18 @@ export async function applyMovement(form: FormData): Promise<Result<void>> {
       place: String(form.get('place') ?? ''), purpose: String(form.get('purpose') ?? '').trim(),
     });
     await runAction(ctx, 'movement', id, '_submit');
+  });
+  revalidatePath('/me');
+  return r;
+}
+
+export async function applyConveyance(form: FormData): Promise<Result<void>> {
+  const r = await act(async ctx => {
+    if (!form.get('route')) throw new UserError('Choose where you went from and to.');
+    const id = await createDoc(ctx, 'conveyance_claim', {
+      employee: own(ctx.me), date: String(form.get('date') || today()), project: form.get('project') ? Number(form.get('project')) : null, purpose: String(form.get('purpose') ?? '').trim(),
+    }, { lines: [{ date: String(form.get('date') || today()), route: Number(form.get('route')), trips: Math.max(1, Number(form.get('trips')) || 1) }] });
+    await runAction(ctx, 'conveyance_claim', id, '_submit');
   });
   revalidatePath('/me');
   return r;

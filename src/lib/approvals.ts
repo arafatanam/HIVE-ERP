@@ -18,6 +18,12 @@ export async function openRequest(q: Q, doctype: string, docId: number) {
   return q.one(`SELECT * FROM approval_requests WHERE doctype = $1 AND doc_id = $2 AND status = 'Pending' ORDER BY id DESC LIMIT 1`, [doctype, docId]);
 }
 
+/** Named on a step of this document's pending request: may open and sign it without the module's rights. */
+export async function namedApprover(q: Q, doctype: string, docId: number, userId: number) {
+  const r = await openRequest(q, doctype, docId);
+  return !!r && (r.steps as Step[]).some(s => s.user_id === userId);
+}
+
 export function isApprover(step: Step | undefined, user: Ctx['user']) {
   if (!step) return false;
   if (step.user_id) return step.user_id === user.id;
@@ -38,7 +44,7 @@ async function setStatus(q: Q, dt: Doctype, id: number, status: string, locked: 
 export async function submitForApproval(ctx: Ctx, dt: Doctype, doc: Row, round = 1) {
   const { q } = ctx;
   const amount = dt.amountField ? D(doc[dt.amountField]) : null;
-  const steps = (await chainFor(q, dt.key)).filter(s => !s.min_amount || (amount && amount.gte(s.min_amount)));
+  const steps = [...(dt.approvalSteps ? await dt.approvalSteps(ctx, doc) : []), ...(await chainFor(q, dt.key))].filter(s => !s.min_amount || (amount && amount.gte(s.min_amount)));
   const req = await q.one(
     `INSERT INTO approval_requests (doctype, doc_id, steps, round, project_id, amount) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
     [dt.key, doc.id, JSON.stringify(steps), round, dt.projectField ? doc[dt.projectField] ?? null : null, amount ? amount.toFixed(2) : null]);

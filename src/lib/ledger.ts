@@ -27,6 +27,9 @@ export const ACCOUNT_ROLES = {
   lc_margin: 'LC margin',
   retained_earnings: 'Retained earnings',
   employee_payable: 'Payable to employees',
+  conveyance: 'Travel and conveyance',
+  accum_depreciation: 'Accumulated depreciation',
+  depreciation: 'Depreciation expense',
 } as const;
 export type AccountRole = keyof typeof ACCOUNT_ROLES;
 

@@ -1,5 +1,6 @@
 'use client';
 // Small interactive pieces of the Accounts pages: bank reconciliation, year-end closing, sync settings.
+import DateInput from '@/components/DateInput';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { setCleared, closeYear, saveSync, sendNow, retryFailed } from '@/app/(app)/accounts/actions';
@@ -33,7 +34,7 @@ export function Reconcile({ rows, bookBalance, clearedBalance }: { rows: Row[]; 
       {err && <div className="error-box">{err}</div>}
       <div className="sheet">
         <header><h3>Not yet cleared ({pending.length})</h3>
-          <div className="row"><label className="row" style={{ gap: 6 }}>Cleared on<input type="date" value={on} onChange={e => setOn(e.target.value)} style={{ width: 160 }} /></label>
+          <div className="row"><label className="row" style={{ gap: 6 }}>Cleared on<DateInput value={on} onChange={v => setOn(v ?? '')} style={{ width: 170 }} /></label>
             <button className="btn pri sm" disabled={!sel.size || busy} onClick={() => run([...sel], on)}>Mark {sel.size || ''} cleared</button></div></header>
         <div className="scroll"><table>
           <thead><tr><th><input type="checkbox" aria-label="Tick all" checked={!!pending.length && sel.size === pending.length} onChange={e => setSel(e.target.checked ? new Set(pending.map(r => r.id)) : new Set())} style={{ width: 18, minHeight: 18 }} /></th><th>Date</th><th>Document</th><th>Party</th><th>Narration</th><th className="n">Deposit</th><th className="n">Withdrawal</th></tr></thead>

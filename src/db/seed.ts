@@ -49,6 +49,8 @@ export const CHAINS: Record<string, Step[]> = {
   voucher: [S('Management', 'Management')],
   staff_advance: [S('Management', 'Management')],
   expense_claim: [S('Accounts', 'Accounts')],
+  fixed_asset: [S('Accounts', 'Accounts')],
+  conveyance_claim: [S('Head of department / HR', 'HR / Payroll'), S('Accounts', 'Accounts')],
   budget: [S('Management', 'Management')],
   lc: [S('Management', 'Management')],
   leave_application: [S('HR', 'HR / Payroll')],
@@ -72,6 +74,12 @@ const COA: [string, string, string, string, boolean, string | null, string | nul
   ['1400', 'Staff advances', 'Asset', 'Other', false, '1000', 'staff_advance'],
   ['1410', 'Staff loans and salary advances', 'Asset', 'Other', false, '1000', 'staff_loan'],
   ['1420', 'LC margin', 'Asset', 'Other', false, '1000', 'lc_margin'],
+  ['1500', 'Fixed assets', 'Asset', 'Other', true, '1000', null],
+  ['1510', 'Furniture and fixtures', 'Asset', 'Other', false, '1500', null],
+  ['1520', 'Office equipment and computers', 'Asset', 'Other', false, '1500', null],
+  ['1530', 'Vehicles', 'Asset', 'Other', false, '1500', null],
+  ['1540', 'Tools and machinery', 'Asset', 'Other', false, '1500', null],
+  ['1590', 'Accumulated depreciation', 'Asset', 'Other', false, '1500', 'accum_depreciation'],
   ['2000', 'Liabilities', 'Liability', 'Other', true, null, null],
   ['2100', 'Accounts payable (suppliers)', 'Liability', 'Payable', false, '2000', 'payable'],
   ['2110', 'Stock received but not billed', 'Liability', 'Payable', false, '2000', 'srnb'],
@@ -92,35 +100,46 @@ const COA: [string, string, string, string, boolean, string | null, string | nul
   ['5200', 'Salaries and allowances', 'Expense', 'Other', false, '5000', 'salary_expense'],
   ['5300', 'Office rent', 'Expense', 'Other', false, '5000', null],
   ['5310', 'Utilities', 'Expense', 'Other', false, '5000', null],
-  ['5320', 'Travel and conveyance', 'Expense', 'Other', false, '5000', null],
+  ['5320', 'Travel and conveyance', 'Expense', 'Other', false, '5000', 'conveyance'],
   ['5330', 'Bank charges', 'Expense', 'Other', false, '5000', null],
   ['5340', 'Stock adjustment', 'Expense', 'Other', false, '5000', 'stock_adjustment'],
+  ['5350', 'Depreciation', 'Expense', 'Other', false, '5000', 'depreciation'],
   ['5390', 'Miscellaneous expenses', 'Expense', 'Other', false, '5000', null],
 ];
 
-export async function seedBase(q: Q, admin: { username: string; full_name: string; password_hash: string }) {
+/** Roles, approval chains and accounts this version adds; safe to run on any database, any number of times. */
+export async function seedMissing(q: Q) {
   for (const r of ROLES) {
     await q.query(`INSERT INTO roles (name, description, perms, builtin) VALUES ($1,$2,$3,true) ON CONFLICT (name) DO NOTHING`, [r.name, r.description, JSON.stringify(r.perms)]);
   }
   for (const [dt, steps] of Object.entries(CHAINS)) {
     await q.query(`INSERT INTO approval_chains (doctype, steps) VALUES ($1,$2) ON CONFLICT (doctype) DO NOTHING`, [dt, JSON.stringify(steps)]);
   }
-  if (!(await q.one(`SELECT 1 FROM account LIMIT 1`))) {
-    const ids = new Map<string, number>(), roles: Record<string, number> = {};
+  {
+    // Additive: a fresh database gets the whole chart; an existing one gets only accounts and default roles it lacks.
+    const ids = new Map<string, number>((await q.query(`SELECT code, id FROM account`)).map(r => [r.code, r.id]));
+    const roles = (await q.one(`SELECT value FROM settings WHERE key = 'accounts'`))?.value ?? {};
+    let changed = false;
     for (const [code, name, type, sub, group, parent, role] of COA) {
-      const r = await q.one(`INSERT INTO account (no, status, code, name, account_type, sub_type, is_group, parent) VALUES ($1,'Active',$1,$2,$3,$4,$5,$6) RETURNING id`,
-        [code, name, type, sub, group, parent ? ids.get(parent) : null]);
-      ids.set(code, r!.id);
-      if (role) roles[role] = r!.id;
+      if (!ids.has(code)) {
+        const r = await q.one(`INSERT INTO account (no, status, code, name, account_type, sub_type, is_group, parent) VALUES ($1,'Active',$1,$2,$3,$4,$5,$6) RETURNING id`,
+          [code, name, type, sub, group, parent ? ids.get(parent) : null]);
+        ids.set(code, r!.id);
+      }
+      if (role && !roles[role]) { roles[role] = ids.get(code); changed = true; }
     }
-    await setSetting(q, 'accounts', roles);
+    if (changed) await setSetting(q, 'accounts', roles);
   }
+}
+
+export async function seedBase(q: Q, admin: { username: string; full_name: string; password_hash: string }) {
+  await seedMissing(q);
   if (!(await q.one(`SELECT 1 FROM settings WHERE key = 'company'`))) await setSetting(q, 'company', COMPANY_DEFAULTS);
   if (!(await q.one(`SELECT 1 FROM store LIMIT 1`))) await q.query(`INSERT INTO store (status, name, kind, lat, lng, geofence_m) VALUES ('Active', 'Head office store', 'Head office', $1, $2, 150)`, [COMPANY_DEFAULTS.office_lat, COMPANY_DEFAULTS.office_lng]);
   if (!(await q.one(`SELECT 1 FROM leave_type LIMIT 1`))) {
     // Bangladesh Labour Act defaults.
     for (const [n, d, paid] of [['Casual leave', 10, true], ['Sick leave', 14, true], ['Earned (annual) leave', 18, true], ['Maternity leave', 112, true], ['Unpaid leave', 0, false]] as const) {
-      await q.query(`INSERT INTO leave_type (status, name, days_per_year, paid) VALUES ('Active',$1,$2,$3)`, [n, d, paid]);
+      await q.query(`INSERT INTO leave_type (status, name, days_per_year, paid, needs_cover) VALUES ('Active',$1,$2,$3,$4)`, [n, d, paid, n.startsWith('Earned')]);
     }
   }
   if (!(await q.one(`SELECT 1 FROM users LIMIT 1`))) {

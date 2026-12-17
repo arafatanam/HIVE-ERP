@@ -60,10 +60,11 @@ export async function seedDemo(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED
   await q.query(`UPDATE project SET status = 'Running' WHERE id = $1`, [project]);
   const s = addDays(today(), -20);
   await createDoc(ctx, 'timeline', { project, start_date: s, revision: 0 }, { rows: [
-    { description: 'Site survey and layout', qty: 1, planned_start: s, planned_end: addDays(s, 3), actual_start: s, actual_end: addDays(s, 4), progress: 100 },
-    { description: 'False ceiling', qty: 1800, planned_start: addDays(s, 4), planned_end: addDays(s, 14), actual_start: addDays(s, 5), actual_end: addDays(s, 15), progress: 100 },
-    { description: 'Paint', qty: 5200, planned_start: addDays(s, 12), planned_end: addDays(s, 26), actual_start: addDays(s, 14), progress: 40 },
-    { description: 'Built-in furniture', qty: 14, planned_start: addDays(s, 18), planned_end: addDays(s, 50), actual_start: addDays(s, 19), progress: 10 },
+    // Painted work days; the paint stops and restarts, as on a real site.
+    { description: 'Site survey and layout', qty: 1, duration: 4, planned_start: s, work: [[s, addDays(s, 1)], [addDays(s, 3), addDays(s, 4)]] },
+    { description: 'False ceiling', qty: 1800, duration: 11, predecessors: '1', work: [[addDays(s, 5), addDays(s, 15)]] },
+    { description: 'Paint', qty: 5200, planned_start: addDays(s, 12), planned_end: addDays(s, 26), work: [[addDays(s, 14), addDays(s, 17)], [addDays(s, 19), addDays(s, 19)]] },
+    { description: 'Built-in furniture', qty: 14, planned_start: addDays(s, 18), planned_end: addDays(s, 50), work: [[addDays(s, 19), addDays(s, 20)]] },
     { description: 'Handover', qty: 1, planned_start: addDays(s, 85), planned_end: addDays(s, 90) },
   ] });
   await createDoc(ctx, 'task', { title: 'Order the veneer sheets', project, assignee: userIds['Procurement'], due_date: addDays(today(), -2), priority: 'High' });

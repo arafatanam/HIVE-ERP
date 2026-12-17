@@ -7,7 +7,16 @@ import type { NavGroup } from '@/lib/nav';
 export default function Shell({ nav, top, children }: { nav: NavGroup[]; top: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
+  useEffect(() => { setOpen(false); document.querySelectorAll<HTMLDetailsElement>('details.bell[open]').forEach(d => (d.open = false)); }, [path]);
+  // The notifications popover closes on a click outside it, or on Escape.
+  useEffect(() => {
+    const close = (e: Event) => document.querySelectorAll<HTMLDetailsElement>('details.bell[open]').forEach(d => {
+      if (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !d.contains(e.target as Node)) d.open = false;
+    });
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, []);
   const on = (href: string) => path === href || (href !== '/' && path.startsWith(href + '/'));
   return (
     <div className={`shell${open ? ' open' : ''}`}>

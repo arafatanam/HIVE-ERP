@@ -108,6 +108,11 @@ describe('location', () => {
     const a = await q.one(`SELECT a.* FROM attendance a JOIN users u ON u.employee_id = a.employee WHERE u.id = $1`, [u]);
     expect(a!.check_in).toBeTruthy();
     await expect(q.tx(t => recordLocation(t, u, 'ping', { lat: 23.78, lng: 90.41 }))).rejects.toThrow(/tracking is off/);
+    // Once their project has a site location, the team checks in and out only within 300 m of it.
+    await q.query(`UPDATE project SET lat = 23.8103, lng = 90.4125, geofence_m = 300 WHERE id IN (SELECT parent_id FROM project_team WHERE member = $1)`, [u]);
+    await expect(q.tx(t => recordLocation(t, u, 'out', { lat: 23.7806, lng: 90.4164 }))).rejects.toThrow(/within 300 m/);
+    const ok = await q.tx(t => recordLocation(t, u, 'out', { lat: 23.8110, lng: 90.4130 }));
+    expect(ok.site?.kind).toBe('project');
   });
 });
 

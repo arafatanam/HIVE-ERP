@@ -27,12 +27,14 @@ export const COMPANY_DEFAULTS = {
   fiscal_year_start_month: 7,       // July–June, Bangladesh
   vat_pct: 10,
   ait_pct: 0,
-  office_lat: 23.7806, office_lng: 90.4163, office_radius_m: 150,
+  office_lat: 23.7806, office_lng: 90.4163, office_radius_m: 300,
   work_start: '09:30', grace_minutes: 15, weekend: [5],   // 5 = Friday
-  ping_minutes: 15,
+  ping_minutes: 5,
   cs_threshold: 100000,             // comparative statement needed above this amount
   auto_top_sheet: true,
-  overhead_pct: 10,                 // share of every collection put into the overhead fund
+  bin: '',                          // our BIN, printed on invoices
+  bank_details: '',                 // printed on invoices; separate lines with ;
+  overhead_pct: 15,                 // default share of every collection put into the overhead fund; each project keeps its own
 };
 export type Company = typeof COMPANY_DEFAULTS;
 export const company = (q: Q) => getSetting<Company>(q, 'company', COMPANY_DEFAULTS);

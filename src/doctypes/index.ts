@@ -6,8 +6,8 @@ import { analysis, boq, costing } from './boq';
 import { project, timeline, task } from './projects';
 import { purchaseRequisition, comparativeStatement, purchaseOrder, poTopSheet, goodsReceipt, purchaseInvoice, supplierPayment, purchaseReturn } from './purchase';
 import { storeRequisition, storeIssue, stockTransfer, stockCount, gatePass, stockRevaluation } from './inventory';
-import { voucher, staffAdvance, expenseClaim, cheque, budget, lc } from './accounts';
-import { holiday, leaveType, leaveApplication, attendance, movement, employeeLoan, salaryAdjustment, payrollRun, separation } from './hr';
+import { voucher, staffAdvance, expenseClaim, cheque, budget, lc, fixedAsset } from './accounts';
+import { holiday, leaveType, leaveApplication, attendance, movement, conveyanceRoute, conveyanceClaim, employeeLoan, salaryAdjustment, payrollRun, separation } from './hr';
 
 export const DOCTYPES: Doctype[] = [
   party, unitDt, materialCategory, item, pkg, accountDt, storeDt, department, designation, employee,
@@ -16,8 +16,8 @@ export const DOCTYPES: Doctype[] = [
   project, timeline, task,
   purchaseRequisition, comparativeStatement, purchaseOrder, poTopSheet, goodsReceipt, purchaseInvoice, supplierPayment, purchaseReturn,
   storeRequisition, storeIssue, stockTransfer, stockCount, gatePass, stockRevaluation,
-  voucher, staffAdvance, expenseClaim, cheque, budget, lc,
-  holiday, leaveType, leaveApplication, attendance, movement, employeeLoan, salaryAdjustment, payrollRun, separation,
+  voucher, staffAdvance, expenseClaim, cheque, budget, lc, fixedAsset,
+  holiday, leaveType, leaveApplication, attendance, movement, conveyanceRoute, conveyanceClaim, employeeLoan, salaryAdjustment, payrollRun, separation,
 ];
 
 const BY_KEY = new Map(DOCTYPES.map(d => [d.key, d]));

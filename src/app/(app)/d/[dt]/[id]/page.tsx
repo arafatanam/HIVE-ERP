@@ -1,7 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
 import { getDoctype, hasDoctype } from '@/doctypes';
 import { loadDoc, linkOptions, linkLabels, actionsFor, assertCanSee, publicMeta, titleOf } from '@/lib/docs';
-import { canEditInApproval } from '@/lib/approvals';
+import { canEditInApproval, namedApprover } from '@/lib/approvals';
+import { UserError } from '@/doctypes/types';
 import { can } from '@/lib/auth';
 import { page } from '@/lib/server';
 import { PageHead, Status } from '@/components/ui';
@@ -12,7 +13,11 @@ export default async function DocPage({ params, searchParams }: { params: Promis
   const { dt: key, id: rawId } = await params;
   if (!hasDoctype(key)) notFound();
   const dt = getDoctype(key);
-  const { q, me, user, viewer } = await page(dt.module);
+  const { q, me, user, viewer: v0 } = await page();
+  // Someone named on its approval (e.g. a leave cover) may open this one document to sign it.
+  const named = !can(me, dt.module, 'view') && /^\d+$/.test(rawId) && (await namedApprover(q, key, Number(rawId), me.id));
+  if (!can(me, dt.module, 'view') && !named) throw new UserError(`You don't have access to this page.`);
+  const viewer = named ? { ...v0, own_projects_only: false } : v0;
   const isNew = rawId === 'new';
   const id = isNew ? null : Number(rawId);
   if (!isNew && !Number.isInteger(id)) notFound();

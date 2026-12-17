@@ -71,6 +71,8 @@ export interface Doctype {
   fields: FieldDef[];
   children?: ChildDef[];
   approval?: boolean;          // goes through the approval engine
+  /** Steps that depend on the document (e.g. a leave cover), signed before the standard chain. */
+  approvalSteps?: (ctx: Ctx, doc: Row) => Promise<import('@/lib/approvals').Step[]>;
   amountField?: string;        // for approval amount limits
   projectField?: string;       // for "own projects only" and project filters
   statuses?: string[];         // offered as a list filter

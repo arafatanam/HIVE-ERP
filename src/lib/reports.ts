@@ -139,9 +139,8 @@ export async function taxSummary(q: Q, from: string, to: string) {
   return { rows: out, vatPayable: round2(vatOut - vatIn) };
 }
 
-/** Direct-method cash flow: every cash or bank movement, grouped by what was on the other side. */
-export async function cashFlow(q: Q, from: string, to: string) {
-  const rows = await q.query(
+/** Every cash or bank movement in a period, by the account on the other side: + received, − paid. */
+const cashCounter = (q: Q, from: string, to: string) => q.query(
     `WITH cash AS (SELECT id FROM account WHERE sub_type IN ('Cash','Bank')),
      moves AS (SELECT voucher_doctype, voucher_id, SUM(debit - credit) AS amt FROM gl_entries WHERE account_id IN (SELECT id FROM cash) AND posting_date BETWEEN $1 AND $2 GROUP BY 1, 2 HAVING SUM(debit - credit) <> 0),
      other AS (SELECT g.voucher_doctype, g.voucher_id, a.account_type, a.sub_type, a.name, SUM(g.credit - g.debit) AS amt
@@ -149,6 +148,44 @@ export async function cashFlow(q: Q, from: string, to: string) {
      -- A balanced voucher's non-cash side sums to its cash movement, so each counter account's (credit − debit) is its share of cash.
      SELECT o.account_type, o.sub_type, o.name, SUM(o.amt) AS amt
      FROM other o JOIN moves m USING (voucher_doctype, voucher_id) GROUP BY 1, 2, 3 HAVING SUM(o.amt) <> 0 ORDER BY 1, 3`, [from, to]);
+const cashAt = async (q: Q, cmp: '<' | '<=', d: string) => round2((await q.one(`SELECT COALESCE(SUM(debit - credit),0) b FROM gl_entries WHERE account_id IN (SELECT id FROM account WHERE sub_type IN ('Cash','Bank')) AND posting_date ${cmp} $1`, [d]))?.b);
+
+/** Receipts and payments account: cash and bank at the start, what came in and went out by head, and at the end. */
+export async function receiptsPayments(q: Q, from: string, to: string) {
+  const rows = await cashCounter(q, from, to);
+  const receipts = rows.filter(r => n(r.amt) > 0).map(r => ({ name: r.name, amount: round2(r.amt) }));
+  const payments = rows.filter(r => n(r.amt) < 0).map(r => ({ name: r.name, amount: round2(-r.amt) }));
+  return { receipts, payments, opening: await cashAt(q, '<', from), closing: await cashAt(q, '<=', to),
+    totalIn: round2(receipts.reduce((s, r) => s + r.amount, 0)), totalOut: round2(payments.reduce((s, r) => s + r.amount, 0)) };
+}
+
+/** Income and expense accounts month by month (up to 12 months). */
+export async function monthlyPnl(q: Q, from: string, to: string) {
+  const rows = await q.query(`SELECT g.account_id, to_char(g.posting_date, 'YYYY-MM') m, SUM(g.debit - g.credit) v FROM gl_entries g JOIN account a ON a.id = g.account_id
+    WHERE a.account_type IN ('Income','Expense') AND g.voucher_doctype <> 'year_end' AND g.posting_date BETWEEN $1 AND $2 GROUP BY 1, 2`, [from, to]);
+  const months = [...new Set(rows.map(r => r.m as string))].sort().slice(-12);
+  const acc = (await accounts(q)).filter(a => !a.is_group && (a.account_type === 'Income' || a.account_type === 'Expense'));
+  const by = new Map(rows.map(r => [`${r.account_id}:${r.m}`, n(r.v)]));
+  const line = (a: Acc) => ({ ...a, ...Object.fromEntries(months.map(m => [m, round2((by.get(`${a.id}:${m}`) ?? 0) * sign(a.account_type))])), total: round2(months.reduce((s, m) => s + (by.get(`${a.id}:${m}`) ?? 0) * sign(a.account_type), 0)) });
+  const pick = (t: string) => acc.filter(a => a.account_type === t).map(line).filter(l => l.total || months.some(m => (l as any)[m]));
+  return { months, income: pick('Income'), expense: pick('Expense') };
+}
+
+/** Balances rolled up the chart of accounts (group schedules), as of a date. */
+export async function groupSummary(q: Q, asOf: string) {
+  const bal = await balancesBetween(q, null, asOf);
+  const acc = await accounts(q), kids = new Map<number | null, Acc[]>();
+  for (const a of acc) kids.set(a.parent, [...(kids.get(a.parent) ?? []), a]);
+  const total = (a: Acc): number => a.is_group ? (kids.get(a.id) ?? []).reduce((s, k) => s + total(k), 0) : (bal.get(a.id) ?? 0) * sign(a.account_type);
+  const out: (Acc & { depth: number; amount: number })[] = [];
+  const walk = (parent: number | null, depth: number) => { for (const a of kids.get(parent) ?? []) { const t = round2(total(a)); if (t || a.is_group && depth === 0) out.push({ ...a, depth, amount: t }); if (a.is_group && t) walk(a.id, depth + 1); } };
+  walk(null, 0);
+  return out;
+}
+
+/** Direct-method cash flow: every cash or bank movement, grouped by what was on the other side. */
+export async function cashFlow(q: Q, from: string, to: string) {
+  const rows = await cashCounter(q, from, to);
   // Equity and borrowings are financing; fixed assets are investing; everything else is operating.
   const section = (t: string, s: string, name: string) => (t === 'Equity' || (t === 'Liability' && /loan|borrow/i.test(name)) ? 'Financing' : t === 'Asset' && s === 'Other' && /fixed|equipment|vehicle|furniture|computer|machinery/i.test(name) ? 'Investing' : 'Operating');
   const groups: Record<string, { name: string; amount: number }[]> = { Operating: [], Investing: [], Financing: [] };

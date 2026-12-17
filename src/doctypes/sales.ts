@@ -162,6 +162,7 @@ export const clientInvoice: Doctype = {
     pdate(),
     select('bill_type', 'Bill type', ['Advance', 'Running bill', 'Final bill'], { required: true, inList: true, default: 'Running bill' }),
     data('description', 'Description', { required: true, wide: true }),
+    link('costing', 'From bill', 'costing', { readOnly: true }),
     currency('amount', 'Amount before VAT', { required: true }),
     percent('vat_pct', 'VAT %'),
     currency('vat_amount', 'VAT', { calc: 'amount * vat_pct / 100', readOnly: true }),
@@ -197,13 +198,14 @@ export const collection: Doctype = {
     currency('vds_deducted', 'VAT deducted at source (VDS)'),
     currency('total', 'Settles (total)', { calc: 'amount + ait_deducted + vds_deducted', readOnly: true, inList: true }),
     remarks(),
-    percent('overhead_pct', 'Overhead fund %', { readOnly: true, section: 'Overhead fund', help: 'Taken from Settings when the collection is approved, then kept.' }),
+    percent('overhead_pct', 'Overhead fund %', { readOnly: true, section: 'Overhead fund', help: 'Taken from the project (or Settings) when the collection is approved, then kept.' }),
     currency('overhead_amount', 'Put into the overhead fund', { readOnly: true }),
   ],
   async onApproved(ctx, d) {
     const { q } = ctx;
-    // Freeze the share so a later change of the % in Settings does not rewrite history.
-    const pct = Number((await company(q)).overhead_pct) || 0;
+    // Freeze the share (the project's %, else Settings') so a later change does not rewrite history.
+    const pp = d.project ? (await q.one(`SELECT overhead_pct FROM project WHERE id = $1`, [d.project]))?.overhead_pct : null;
+    const pct = Number(pp ?? (await company(q)).overhead_pct) || 0;
     await updateFields(q, 'collection', d.id, { overhead_pct: pct, overhead_amount: D(d.amount).mul(pct).div(100).toDecimalPlaces(2).toString() });
     await postGl(q, { doctype: 'collection', id: d.id, no: d.no, date: d.date }, [
       { account: d.account, debit: d.amount, project: d.project },

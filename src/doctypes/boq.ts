@@ -1,4 +1,5 @@
 // BOQ (HIVE Quant inside the ERP) and Bill: the costing chain BOQ → Bill → Engineering → Procurement → Bill → Accounts.
+import { invoiceValues } from '@/lib/invoice';
 import { UserError, type Ctx, type Doctype, type DocAction } from './types';
 import type { Row } from '@/db';
 import { data, text, int, float, currency, percent, date, datetime, check, link, json, unit, project, client } from './fields';
@@ -55,7 +56,7 @@ export const boq: Doctype = {
     data('client_name', 'Client', { inList: true }),
     client(),
     link('lead', 'Lead', 'lead', { readOnly: true }),
-    project({ readOnly: true }),
+    project({ help: 'A project can have several BOQs, for example extra works or later phases.' }),
     data('site', 'Site'),
     date('date', 'Project date', { required: true, default: 'today', inList: true }),
     date('price_date', 'Rates as of', { default: 'today' }),
@@ -130,9 +131,22 @@ const move = (key: string, label: string, from: string, to: string, role: string
     const nextRole = { 'Bill draft': 'Bill', Engineering: 'Engineering', Procurement: 'Procurement', 'Bill final': 'Bill', 'Sent to accounts': 'Accounts' }[to]!;
     await notify(ctx.q, await usersWithRole(ctx.q, nextRole), `Costing ${d.no} (${d.title}) is with ${to === 'Sent to accounts' ? 'Accounts' : to}`, `/bill/${d.id}`, input);
     if (to === 'Sent to accounts' && d.project) {
-      // The confirmed bill becomes the project's cost budget.
-      await ctx.q.query(`UPDATE project SET project_cost = $1 WHERE id = $2`, [d.total_cost, d.project]);
+      // The confirmed bills (one per BOQ) together are the project's cost budget.
+      await ctx.q.query(`UPDATE project SET project_cost = (SELECT COALESCE(SUM(total_cost), 0) FROM costing WHERE project = $1 AND status = 'Sent to accounts') WHERE id = $1`, [d.project]);
     }
+  },
+});
+
+/** Accounts (or Bill) raises a client invoice on a Bill that reached Accounts; it opens as a draft client bill. */
+const invoiceAction = (key: string, label: string, kind: 'Advance' | 'Final bill', input?: DocAction['input']): DocAction => ({
+  key, label, input, primary: kind === 'Final bill',
+  show: (d, u) => d.status === 'Sent to accounts' && (hasRole(u, 'Accounts') || hasRole(u, 'Bill')),
+  async run(ctx, d, ask) {
+    if (!d.project) throw new UserError('Link the BOQ to a project first: invoices are billed to the project\'s client.');
+    const r = await invoiceValues(ctx.q, d.id, kind, ask);
+    if ('error' in r) throw new UserError(r.error!);
+    if (!r.values.client) throw new UserError('The project has no client.');
+    return `/d/client_invoice/${await createDoc(ctx, 'client_invoice', r.values)}`;
   },
 });
 
@@ -157,22 +171,14 @@ export const costing: Doctype = {
     currency('boq_rate', 'BOQ rate', { readOnly: true }),
     currency('boq_amount', 'BOQ amount', { readOnly: true }),
     float('qty', 'Cost qty'),
-    currency('rate', 'Cost rate'),
+    currency('rate', 'Cost rate', { readOnly: true }), // Bill changes quantities only; the rate stays the BOQ's
     currency('amount', 'Cost amount', { calc: 'qty * rate', readOnly: true }),
-    data('remark', 'Remark on change'),
+    data('remark', 'Remark on change (optional)'),
   ] }],
   validate({ user: u }, d, old) {
     if (!old) return;
     const role = EDIT_ROLE[old.status];
     if (role && !hasRole(u, role)) throw new UserError(`At the ${old.status} stage only ${role} can edit the costing.`);
-    // Every changed line needs a remark, so the next reviewer knows why.
-    const before = new Map((old.lines as Row[]).map(r => [r.id, r]));
-    for (const r of d.lines as Row[]) {
-      const o = before.get(r.id);
-      if (o && (D(o.qty).cmp(D(r.qty)) !== 0 || D(o.rate).cmp(D(r.rate)) !== 0) && !String(r.remark ?? '').trim()) {
-        throw new UserError(`Line ${r.sl}: add a remark saying why the cost changed.`);
-      }
-    }
   },
   actions: [
     move('bill_confirm', 'Bill confirmed → Engineering', 'Bill draft', 'Engineering', 'Bill', 'Bill confirmed'),
@@ -180,6 +186,8 @@ export const costing: Doctype = {
     move('eng_back', 'Send back to Bill', 'Engineering', 'Bill draft', 'Engineering', 'Returned by Engineering', { danger: true, input: { label: 'What needs fixing?', required: true } }),
     move('proc_done', 'Checked → back to Bill for final confirmation', 'Procurement', 'Bill final', 'Procurement', 'Checked by Procurement', { input: { label: 'Comments on prices and availability' } }),
     move('final', 'Final confirmation → Accounts', 'Bill final', 'Sent to accounts', 'Bill', 'Final confirmation'),
+    invoiceAction('adv_invoice', 'Raise advance invoice', 'Advance', { label: 'Advance before VAT: an amount, or a % of the bill such as 30%', required: true }),
+    invoiceAction('invoice', 'Raise invoice', 'Final bill'),
   ],
 };
 

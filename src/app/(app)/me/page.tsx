@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { page } from '@/lib/server';
 import { PageHead, Status, Kpi } from '@/components/ui';
-import { LeaveForm, MovementForm } from '@/components/SelfForms';
+import { LeaveForm, MovementForm, ConveyanceForm } from '@/components/SelfForms';
 import { leaveTaken } from '@/doctypes/hr';
 import { fmtDate, fmtTime, money, today } from '@/lib/util';
 
@@ -17,12 +17,16 @@ export default async function Me() {
   );
   const month = today().slice(0, 7), year = today().slice(0, 4);
   const att = await q.query(`SELECT * FROM attendance WHERE employee = $1 AND substr(date::text,1,7) = $2 ORDER BY date DESC`, [emp.id, month]);
-  const types = await q.query(`SELECT id, name, days_per_year FROM leave_type WHERE status = 'Active' ORDER BY name`);
-  const balances = await Promise.all(types.map(async t => ({ id: t.id, name: t.name, left: t.days_per_year ? t.days_per_year - (await leaveTaken(q, emp.id, t.id, year)) : null })));
+  const types = await q.query(`SELECT id, name, days_per_year, needs_cover FROM leave_type WHERE status = 'Active' ORDER BY name`);
+  const colleagues = await q.query<{ id: number; name: string }>(`SELECT id, full_name AS name FROM employee WHERE status = 'Active' AND id <> $1 AND "user" IS NOT NULL ORDER BY full_name`, [emp.id]);
+  const balances = await Promise.all(types.map(async t => ({ id: t.id, name: t.name, cover: !!t.needs_cover, left: t.days_per_year ? t.days_per_year - (await leaveTaken(q, emp.id, t.id, year)) : null })));
+  const routes = await q.query<{ id: number; from_place: string; to_place: string; mode: string; amount: string; both_ways: boolean }>(`SELECT id, from_place, to_place, mode, amount, both_ways FROM conveyance_route WHERE status = 'Active' ORDER BY from_place, to_place`);
+  const projects = await q.query<{ id: number; name: string }>(`SELECT id, name FROM project WHERE status <> 'Completed' ORDER BY name`);
   const slips = await q.query(`SELECT l.id, r.month, r.status, l.net, l.gross FROM payroll_line l JOIN payroll_run r ON r.id = l.parent_id WHERE l.employee = $1 AND r.status IN ('Approved','Paid') ORDER BY r.month DESC LIMIT 24`, [emp.id]);
   const requests = await q.query(
     `SELECT 'leave_application' AS dt, id, no, status, reason AS what, created_at FROM leave_application WHERE employee = $1
      UNION ALL SELECT 'movement', id, no, status, purpose, created_at FROM movement WHERE employee = $1
+     UNION ALL SELECT 'conveyance_claim', id, no, status, 'Conveyance ৳' || total || ': ' || purpose, created_at FROM conveyance_claim WHERE employee = $1
      UNION ALL SELECT 'employee_loan', id, no, status, kind || ': ' || COALESCE(purpose, ''), created_at FROM employee_loan WHERE employee = $1
      ORDER BY created_at DESC LIMIT 15`, [emp.id]);
   const present = att.filter(a => ['Present', 'Late', 'Half day'].includes(a.status)).length;
@@ -35,9 +39,10 @@ export default async function Me() {
         {balances.filter(b => b.left != null).map(b => <Kpi key={b.id} label={`${b.name} left this year`} value={b.left} />)}
       </div>
       <div className="two">
-        <LeaveForm types={balances} />
+        <LeaveForm types={balances} colleagues={colleagues} />
         <MovementForm />
       </div>
+      <div className="two" style={{ marginTop: 20 }}><ConveyanceForm routes={routes} projects={projects} /></div>
       <div className="two" style={{ marginTop: 20 }}>
         <div className="sheet"><header><h3>My requests</h3></header>
           <table><tbody>{requests.map(r => <tr key={`${r.dt}${r.id}`}><td className="code">{r.no}</td><td>{r.what}</td><td><Status s={r.status} /></td></tr>)}

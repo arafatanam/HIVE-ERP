@@ -1,7 +1,7 @@
 // Every accounting report as one table shape, so the page and the Excel download share the same code.
 import type { Q, Row } from '@/db';
-import { trialBalance, profitAndLoss, balanceSheet, ledger, ageing, projectPnl, budgetVsActual, taxSummary, cashFlow, fiscalYear } from './reports';
-import { fmtDate, today } from './util';
+import { trialBalance, profitAndLoss, balanceSheet, ledger, ageing, projectPnl, budgetVsActual, taxSummary, cashFlow, fiscalYear, receiptsPayments, monthlyPnl, groupSummary } from './reports';
+import { fmtDate, today, monthName } from './util';
 
 export interface RCol { key: string; label: string; money?: boolean; num?: boolean; link?: string }
 export interface RRow extends Row { _head?: boolean; _total?: boolean; _href?: string }
@@ -12,6 +12,10 @@ export const REPORTS: { key: string; label: string; group: string }[] = [
   { key: 'profit-loss', label: 'Profit and loss', group: 'Financial statements' },
   { key: 'balance-sheet', label: 'Balance sheet', group: 'Financial statements' },
   { key: 'cash-flow', label: 'Cash flow', group: 'Financial statements' },
+  { key: 'receipts-payments', label: 'Receipts and payments', group: 'Financial statements' },
+  { key: 'monthly-pnl', label: 'Profit and loss by month', group: 'Financial statements' },
+  { key: 'group-summary', label: 'Group summary (schedules)', group: 'Financial statements' },
+  { key: 'fixed-assets', label: 'Fixed asset register', group: 'Ledgers and books' },
   { key: 'general-ledger', label: 'General ledger', group: 'Ledgers and books' },
   { key: 'party-ledger', label: 'Client / supplier ledger', group: 'Ledgers and books' },
   { key: 'day-book', label: 'Day book', group: 'Ledgers and books' },
@@ -63,6 +67,34 @@ export async function buildReport(q: Q, key: string, sp: Record<string, string |
       }
       rows.push({ name: 'Cash and bank at the end', amount: c.closing, _total: true });
       return { title: 'Cash flow (direct method)', sub: period, filters: ['dates'], cols: [{ key: 'name', label: '' }, M('amount', 'Amount')], rows };
+    }
+    case 'receipts-payments': {
+      const r = await receiptsPayments(q, from, to);
+      return { title: 'Receipts and payments', sub: period, filters: ['dates'], cols: [{ key: 'name', label: '' }, M('amount', 'Amount')],
+        rows: [{ name: 'Opening cash and bank', amount: r.opening, _total: true }, { name: 'Receipts', _head: true }, ...r.receipts, { name: 'Total receipts', amount: r.totalIn, _total: true },
+          { name: 'Payments', _head: true }, ...r.payments, { name: 'Total payments', amount: r.totalOut, _total: true }, { name: 'Closing cash and bank', amount: r.closing, _total: true }] };
+    }
+    case 'monthly-pnl': {
+      const p = await monthlyPnl(q, from, to);
+      const tot = (l: Row[], name: string) => ({ name, ...Object.fromEntries([...p.months, 'total'].map(m => [m, l.reduce((s, x) => s + (Number(x[m]) || 0), 0)])), _total: true });
+      const ti = tot(p.income, 'Total income'), te = tot(p.expense, 'Total expenses');
+      return { title: 'Profit and loss by month', sub: period, filters: ['dates'],
+        cols: [{ key: 'name', label: 'Account' }, ...p.months.map(m => M(m, monthName(m))), M('total', 'Total')],
+        rows: [{ name: 'Income', _head: true }, ...p.income, ti, { name: 'Expenses', _head: true }, ...p.expense, te,
+          { name: 'Net profit', ...Object.fromEntries([...p.months, 'total'].map(m => [m, (Number((ti as Row)[m]) || 0) - (Number((te as Row)[m]) || 0)])), _total: true }] };
+    }
+    case 'group-summary': {
+      const g = await groupSummary(q, asOf);
+      return { title: 'Group summary (schedules)', sub: `As of ${fmtDate(asOf)}`, filters: ['asOf'], cols: [{ key: 'no', label: 'Code' }, { key: 'name', label: 'Account / group' }, M('amount', 'Balance')],
+        rows: g.map(a => ({ no: a.no, name: `${'\u2003'.repeat(a.depth)}${a.name}`, amount: a.amount, _total: a.is_group, _href: a.is_group ? undefined : `/accounts/reports/general-ledger?account=${a.id}&to=${asOf}` })) };
+    }
+    case 'fixed-assets': {
+      const rows = await q.query(`SELECT f.*, a.name AS acc FROM fixed_asset f LEFT JOIN account a ON a.id = f.asset_account WHERE f.status <> 'Draft' AND f.purchase_date <= $1 ORDER BY f.purchase_date, f.id`, [asOf]);
+      const s = (k: string) => rows.reduce((t, r) => t + Number(r[k] || 0), 0);
+      return { title: 'Fixed asset register', sub: `As of ${fmtDate(asOf)}`, filters: ['asOf'],
+        cols: [{ key: 'no', label: 'Asset no.', link: '_href' }, { key: 'name', label: 'Asset' }, { key: 'acc', label: 'Group' }, { key: 'date', label: 'Bought' }, { key: 'rate', label: 'Rate %', num: true }, M('cost', 'Cost'), M('depreciation', 'Depreciation to date'), M('book', 'Written-down value'), { key: 'status', label: 'Status' }],
+        rows: [...rows.map(r => ({ ...r, date: fmtDate(r.purchase_date), rate: Number(r.rate_pct), book: Number(r.cost) - Number(r.depreciation || 0), _href: `/d/fixed_asset/${r.id}` })),
+          { name: 'Total', cost: s('cost'), depreciation: s('depreciation'), book: s('cost') - s('depreciation'), _total: true }] };
     }
     case 'general-ledger': case 'cash-book': case 'bank-book': case 'party-ledger': {
       let where = '1=1', params: unknown[] = [], title = 'Day book';

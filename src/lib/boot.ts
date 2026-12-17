@@ -4,7 +4,7 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { db, onWorkers, type Q } from '@/db';
 import { syncSchema, CORE } from '@/db/schema';
-import { seedBase } from '@/db/seed';
+import { seedBase, seedMissing } from '@/db/seed';
 import { DOCTYPES } from '@/doctypes';
 import { hashPassword } from './auth-hash';
 
@@ -24,6 +24,7 @@ export function ready() {
       if ((await storedHash(q)) !== hash) {
         await q.tx(async t => {
           await syncSchema(t, DOCTYPES);
+          if (await t.one(`SELECT 1 FROM users LIMIT 1`)) await seedMissing(t);
           await t.query(`INSERT INTO settings (key, value) VALUES ('schema_hash', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(hash)]);
         });
       }

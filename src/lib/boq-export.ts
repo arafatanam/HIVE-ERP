@@ -12,7 +12,7 @@ import { company, type Company } from './core';
 import { fmtDate, money, qty, round2, takaWords } from './util';
 
 type Rgb = [number, number, number];
-const INK: Rgb = [22, 16, 12], ORANGE: Rgb = [255, 147, 29], SAND: Rgb = [245, 240, 234], CREAM: Rgb = [250, 246, 241], LINE: Rgb = [226, 218, 208], MUTE: Rgb = [110, 100, 92];
+export const INK: Rgb = [22, 16, 12], ORANGE: Rgb = [255, 147, 29], SAND: Rgb = [245, 240, 234], CREAM: Rgb = [250, 246, 241], LINE: Rgb = [226, 218, 208], MUTE: Rgb = [110, 100, 92];
 
 let assets: { logo: string | null; reg: string | null; bold: string | null } | null = null;
 function loadAssets() {
@@ -23,9 +23,9 @@ function loadAssets() {
   return assets;
 }
 
-function newDoc(c: Company) {
+export function newDoc(c: Company, format: 'a4' | 'a3' = 'a4', orientation: 'portrait' | 'landscape' = 'portrait') {
   const a = loadAssets();
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const doc = new jsPDF({ unit: 'pt', format, orientation });
   let F = 'helvetica';
   if (a.reg && a.bold) {
     doc.addFileToVFS('Inter-Regular.ttf', a.reg); doc.addFont('Inter-Regular.ttf', 'Inter', 'normal');
@@ -35,9 +35,9 @@ function newDoc(c: Company) {
   doc.setFont(F, 'normal');
   return { doc, F, W: doc.internal.pageSize.getWidth(), H: doc.internal.pageSize.getHeight(), c, logo: a.logo };
 }
-type Ctx = ReturnType<typeof newDoc>;
+export type Ctx = ReturnType<typeof newDoc>;
 
-function letterhead(x: Ctx) {
+export function letterhead(x: Ctx) {
   const { doc, F, W, c } = x;
   if (x.logo) doc.addImage(x.logo, 'PNG', 40, 34, 104, 19.6);
   else { doc.setFont(F, 'bold'); doc.setFontSize(18); doc.setTextColor(...INK); doc.text('HIVE', 40, 50); }
@@ -46,7 +46,7 @@ function letterhead(x: Ctx) {
   doc.setDrawColor(...INK); doc.setLineWidth(0.6); doc.line(40, 72, W - 40, 72);
   doc.setFillColor(...ORANGE); doc.rect(40, 70.6, 34, 2.8, 'F');
 }
-function footer(x: Ctx, label: string) {
+export function footer(x: Ctx, label: string) {
   const { doc, F, W, H } = x, n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFont(F, 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTE);
@@ -66,7 +66,7 @@ function titleBlock(x: Ctx, title: string, b: Record<string, any>, y: number) {
   row(L, 40, 92); row(R, W / 2 + 40, W / 2 + 108);
   return y + 20 + 3 * 13 + 8;
 }
-const tableBase = (x: Ctx) => ({
+export const tableBase = (x: Ctx) => ({
   margin: { top: 92, left: 40, right: 40, bottom: 52 },
   styles: { font: x.F, fontSize: 8, cellPadding: { top: 5, bottom: 5, left: 5, right: 5 }, textColor: INK, lineColor: LINE, lineWidth: 0.5, valign: 'top' as const, overflow: 'linebreak' as const },
   headStyles: { fillColor: INK, textColor: CREAM, fontStyle: 'bold' as const, fontSize: 7.5, valign: 'middle' as const },

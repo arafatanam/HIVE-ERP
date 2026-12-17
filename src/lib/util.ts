@@ -23,11 +23,10 @@ export const addDays = (iso: string, n: number) => {
 export const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(b.slice(0, 10) + 'T00:00:00Z') - Date.parse(a.slice(0, 10) + 'T00:00:00Z')) / 86400_000);
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (s?: string | null) => {
   if (!s) return '';
   const [y, m, d] = s.slice(0, 10).split('-');
-  return `${+d} ${MON[+m - 1]} ${y}`;
+  return `${d}-${m}-${y}`; // dd-mm-yyyy everywhere
 };
 export const fmtTime = (s?: string | null) => {
   if (!s) return '';

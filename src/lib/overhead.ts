@@ -32,32 +32,39 @@ export async function overheadFund(q: Q, asOf = today(), history = 12, ahead = 6
 
   // Projection: approved client bills not yet collected (by due date),
   // plus the active projects' value not yet billed (at the next bill date).
-  const bills = await q.query(`SELECT COALESCE(b.due_date, b.date) d, b.total - COALESCE((SELECT SUM(c.total) FROM collection c WHERE c.invoice = b.id AND c.status = 'Approved'), 0) v
-    FROM client_invoice b WHERE b.status = 'Approved'`);
-  const unbilled = await q.query(`SELECT p.next_bill_date d, p.project_value - COALESCE((SELECT SUM(b.total) FROM client_invoice b WHERE b.project = p.id AND b.status = 'Approved'), 0) v
-    FROM project p WHERE p.status IN ${ACTIVE}`);
+  // Each row carries its project's overhead % (Settings' % when there is no project or none set).
+  const bills = await q.query(`SELECT COALESCE(b.due_date, b.date) d, COALESCE(p.overhead_pct, $1) pct, b.total - COALESCE((SELECT SUM(c.total) FROM collection c WHERE c.invoice = b.id AND c.status = 'Approved'), 0) v
+    FROM client_invoice b LEFT JOIN project p ON p.id = b.project WHERE b.status = 'Approved'`, [pct]);
+  const unbilled = await q.query(`SELECT p.next_bill_date d, COALESCE(p.overhead_pct, $1) pct, p.project_value - COALESCE((SELECT SUM(b.total) FROM client_invoice b WHERE b.project = p.id AND b.status = 'Approved'), 0) v
+    FROM project p WHERE p.status IN ${ACTIVE}`, [pct]);
   const now = ym(asOf), future = monthsAhead(now, ahead);
-  const proj = new Map(future.map(m => [m, { bills: D(0), unbilled: D(0) }]));
-  let later = D(0);   // due after the window, or unbilled with no bill date
-  const put = (d: string | null, v: unknown, k: 'bills' | 'unbilled') => {
-    if (D(v).lte(0)) return;
-    if (!d && k === 'unbilled') { later = later.plus(D(v)); return; }
-    const slot = proj.get(!d || ym(d) < now ? now : ym(d));   // overdue counts as this month
-    if (slot) slot[k] = slot[k].plus(D(v)); else later = later.plus(D(v));
+  const zero = () => ({ bills: D(0), unbilled: D(0), billsP: D(0), unbilledP: D(0) });
+  const proj = new Map(future.map(m => [m, zero()]));
+  const later = zero();   // due after the window, or unbilled with no bill date
+  const put = (r: { d: string | null; v: unknown; pct: unknown }, k: 'bills' | 'unbilled') => {
+    if (D(r.v).lte(0)) return;
+    const slot = !r.d && k === 'unbilled' ? later : proj.get(!r.d || ym(r.d) < now ? now : ym(r.d)) ?? later;   // overdue counts as this month
+    slot[k] = slot[k].plus(D(r.v));
+    slot[`${k}P`] = slot[`${k}P`].plus(D(r.v).mul(D(r.pct)).div(100));
   };
-  for (const b of bills) put(b.d, b.v, 'bills');
-  for (const p of unbilled) put(p.d, p.v, 'unbilled');
-  const share = (v: ReturnType<typeof D>) => v.mul(pct).div(100).toDecimalPlaces(2).toNumber();
+  for (const b of bills) put(b as any, 'bills');
+  for (const p of unbilled) put(p as any, 'unbilled');
+  const n2 = (v: ReturnType<typeof D>) => v.toDecimalPlaces(2).toNumber();
   const projection = future.map(m => {
-    const s = proj.get(m)!, total = s.bills.plus(s.unbilled);
-    return { month: m, bills: s.bills.toNumber(), unbilled: s.unbilled.toNumber(), total: total.toNumber(), provision: share(total) };
+    const s = proj.get(m)!;
+    return { month: m, bills: n2(s.bills), unbilled: n2(s.unbilled), total: n2(s.bills.plus(s.unbilled)),
+      billsProvision: n2(s.billsP), unbilledProvision: n2(s.unbilledP), provision: n2(s.billsP.plus(s.unbilledP)) };
   });
+  // Expected head-office spend next month: the average of the last 3 full months.
+  const last3 = monthsBack(ym(asOf), 4).slice(0, 3);
+  const expectedOut = n2(last3.reduce((s, m) => s.plus(outBy.get(m) ?? D(0)), D(0)).div(3));
 
   return {
     pct, start: start ?? null,
     balance: totalIn.minus(totalOut).toNumber(), totalIn: totalIn.toNumber(), totalOut: totalOut.toNumber(),
     monthly, projection,
-    later: later.toNumber(), laterProvision: share(later),
+    later: n2(later.bills.plus(later.unbilled)), laterProvision: n2(later.billsP.plus(later.unbilledP)),
+    expectedOut, expectedOutMonths: last3,
     projected: projection.reduce((s, p) => s + p.provision, 0),
   };
 }

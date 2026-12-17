@@ -9,8 +9,9 @@ import { PageHead, Status } from '@/components/ui';
 import ActionBar from '@/components/ActionBar';
 import CostingEditor from '@/components/CostingEditor';
 import SidePanel from '@/components/SidePanel';
-import { money, pct, tk, fmtTime } from '@/lib/util';
+import { money, pct, tk, fmtTime, fmtDate } from '@/lib/util';
 import type { Row } from '@/db';
+import { billTotals, billInvoices } from '@/lib/invoice';
 
 export const metadata = { title: 'Costing' };
 const EDIT_ROLE: Record<string, string> = { 'Bill draft': 'Bill', Engineering: 'Engineering', 'Bill final': 'Bill' };
@@ -36,6 +37,13 @@ export default async function Costing({ params, searchParams }: { params: Promis
     return o && (Number(o.qty) !== Number(l.qty) || Number(o.rate) !== Number(l.rate)) ? { l, o } : null;
   }).filter(Boolean) as { l: Row; o: Row }[] : [];
   const stageIdx = COSTING_STAGES.indexOf(d.status);
+  // Bill against Accounts: what the bill is worth, what was invoiced, what the client paid.
+  const acc = d.status === 'Sent to accounts' ? await (async () => {
+    const t = await billTotals(q, id), invs = await billInvoices(q, id);
+    const received = Number((await q.one(`SELECT COALESCE(SUM(total), 0) v FROM collection WHERE status = 'Approved' AND invoice = ANY($1)`, [invs.map(i => i.id)]))!.v);
+    const invoiced = invs.reduce((s, i) => s + Number(i.total), 0);
+    return { t, invs, received, invoiced };
+  })() : null;
   return (
     <div className="page">
       <PageHead crumbs={[{ href: '/d/costing', label: 'Costings' }, ...(d.boq ? [{ href: `/boq/${d.boq}`, label: 'BOQ' }] : [])]} title={<>{d.no} · {d.title} <Status s={d.status} /></>}>
@@ -44,7 +52,7 @@ export default async function Costing({ params, searchParams }: { params: Promis
       <ol className="tabs" style={{ listStyle: 'none', padding: 0 }}>
         {COSTING_STAGES.map((s, i) => <li key={s} style={{ padding: '10px 14px', fontWeight: i === stageIdx ? 600 : 400, color: i < stageIdx ? 'var(--green)' : i === stageIdx ? 'var(--ink)' : 'var(--mute)' }}>{i < stageIdx ? '✓ ' : ''}{s}</li>)}
       </ol>
-      {role && <p className="note" style={{ marginBottom: 12 }}>At this stage {role} edits the costing{editable ? ' — that’s you' : ''}. Every changed line needs a remark.</p>}
+      {role && <p className="note" style={{ marginBottom: 12 }}>At this stage {role} edits the costing{editable ? ' — that’s you' : ''}. Only the cost quantity can change; a remark is optional.</p>}
       <div className="cards">
         <div className="card"><span>BOQ value</span><b>{tk(d.total_boq)}</b></div>
         <div className="card"><span>Costed value</span><b>{tk(d.total_cost)}</b></div>
@@ -69,6 +77,17 @@ export default async function Costing({ params, searchParams }: { params: Promis
           )}
         </div>
         <div>
+          {acc && <section className="panel"><h3>With Accounts</h3><div className="body">
+            <dl className="facts" style={{ marginTop: 0 }}>
+              <dt>Bill value with VAT</dt><dd className="n">{tk(acc.t.total)}</dd>
+              <dt>Invoiced</dt><dd>{tk(acc.invoiced)}</dd>
+              <dt>Left to invoice</dt><dd>{tk(acc.t.total - acc.invoiced)}</dd>
+              <dt>Received</dt><dd>{tk(acc.received)}</dd>
+              <dt><b>Client still owes</b></dt><dd><b>{tk(acc.invoiced - acc.received)}</b></dd>
+            </dl>
+            {acc.invs.map(i => <Link key={i.id} href={`/d/client_invoice/${i.id}`}><b>{i.no ?? 'Draft'}</b> {i.bill_type} · {tk(i.total)}<span className="help">{fmtDate(i.date)} · {i.status}</span></Link>)}
+            {!acc.invs.length && <p className="mute">No invoice yet. Use Raise advance invoice or Raise invoice above.</p>}
+          </div></section>}
           <section className="panel"><h3>Versions</h3><div className="body">
             {versions.map(v => <Link key={v.id} href={`/bill/${id}?v=${v.version}`}><b>v{v.version}</b> {v.label}<span className="help">{tk(v.data.total_cost)} · {fmtTime(v.at)}</span></Link>)}
             {!versions.length && <p className="mute">A version is saved each time the costing moves to the next desk.</p>}

@@ -534,7 +534,7 @@ PGLITE_DIR=.data/tut npx next start -p 3100
 TUT_PASSWORD=… node scripts/tutorials/make.mjs            # or name some: make.mjs 05-projects
 ```
 
-`scripts/tutorials/modules.mjs` has each video's English and Bangla narration and what happens on screen; `lib.mjs` records it in Chrome (Playwright, `channel: 'chrome'`), voices it with edge-tts (Microsoft's online voices `en-US-AvaNeural` and `bn-BD-NabanitaNeural`, so the narration text is sent to Microsoft), and burns the subtitles with ffmpeg. A native Bangla speaker should check the Bangla narration.
+`scripts/tutorials/modules.mjs` has each video's English and Bangla narration and what happens on screen; `lib.mjs` records it in Chrome (Playwright, `channel: 'chrome'`), voices it with edge-tts (Microsoft's online voices `en-US-AvaNeural` and `bn-BD-NabanitaNeural`, so the narration text is sent to Microsoft), and burns the subtitles with ffmpeg. `say.mjs` tells the voices how to say what the subtitles show: the Bangla voice gets the English screen words in Bengali script and acronyms letter by letter (BOQ is "বি ও কিউ"); a run lists any English word it has no spelling for. A native Bangla speaker should check the Bangla narration.
 
 ## 13. Testing
 
@@ -578,7 +578,7 @@ TUT_PASSWORD=… node scripts/tutorials/make.mjs            # or name some: make
 - **Overhead fund:** money out is every expense posted with no project, counted from the fund's first month; there is no separate "paid from the fund" flag yet. The projection treats project value and bill totals alike (VAT included either way).
 - **Weekly report:** built from SCOPE 5.5 and not yet checked against the client's own Excel file.
 - **Accounting-software sync:** tested only against itself; the real system is unknown (open question 6).
-- **Android app** (`mobile/`): the source is written but has not been built or run on a phone yet; see `mobile/README.md` to build the APK. There is no iPhone app, no selfie at check-in and no fingerprint-machine import.
+- **Android app** (`mobile/`): built with Expo's cloud build (project `@arafatanam/hive-field`); see `mobile/README.md` to build a new APK and hand it out. Test it on each phone brand in use before relying on the tracking. There is no iPhone app, no selfie at check-in and no fingerprint-machine import.
 - **Bangla:** the ERP screens are in English only.
 - **Notifications** are in-app only, with no email or SMS. Reminders only run when someone loads a page; a Cron Trigger would make them punctual.
 - **Attachments** live in Postgres. If they grow past a few GB, move them to R2.

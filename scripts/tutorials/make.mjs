@@ -7,3 +7,5 @@ for (const t of TUTORIALS.filter(t => !want.length || want.some(w => t.name.incl
   const r = await makeTutorial(t.name, t.title, t.steps);
   console.log(`${r.name}: ${r.seconds}s${r.warnings.length ? `  (not found: ${r.warnings.join(' | ')})` : ''}`);
 }
+const { unspelled } = await import('./say.mjs');
+if (unspelled().length) console.log(`Add to say.mjs for the Bangla voice: ${unspelled().join(', ')}`);

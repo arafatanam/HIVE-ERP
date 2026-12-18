@@ -1,5 +1,13 @@
 {
   "build": {
-    "apk": { "android": { "buildType": "apk" }, "distribution": "internal" }
+    "apk": {
+      "android": {
+        "buildType": "apk"
+      },
+      "distribution": "internal"
+    }
+  },
+  "cli": {
+    "appVersionSource": "local"
   }
 }

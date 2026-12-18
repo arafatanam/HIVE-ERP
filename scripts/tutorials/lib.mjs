@@ -10,13 +10,16 @@ import { join, resolve } from 'node:path';
 const BASE = process.env.TUT_URL || 'http://localhost:3100';
 const OUT = resolve('tutorials');
 const WORK = resolve('.data/tutorial-work');
+import { sayBn, sayEn } from './say.mjs';
+
 const VOICE = { en: 'en-US-AvaNeural', bn: 'bn-BD-NabanitaNeural' };
 const W = 1280, H = 720, BAND = 110;
 
 const sh = (cmd, args) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 const duration = f => Number(sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).trim());
 
-function speak(text, lang) {
+function speak(shown, lang) {
+  const text = lang === 'bn' ? sayBn(shown) : sayEn(shown);
   mkdirSync(join(WORK, 'voice'), { recursive: true });
   const f = join(WORK, 'voice', `${lang}-${createHash('sha1').update(VOICE[lang] + text).digest('hex').slice(0, 16)}.mp3`);
   const ok = () => { try { return duration(f) > 0; } catch { return false; } };
@@ -94,7 +97,7 @@ function makeUi(page, warn) {
     async select(target, label) { try { const loc = await find(target); await moveTo(loc); await loc.selectOption({ label }); } catch { warn(`select: ${target}`); } },
     async scroll(dy) { await page.mouse.move(800, 420, { steps: 10 }); last = { x: 800, y: 420 }; await page.mouse.wheel(0, dy); await page.waitForTimeout(700); },
     /** Open the first document in a list page. */
-    async openFirst(path) { await ui.go(path); await ui.click('table tbody tr td:first-child a'); },
+    async openFirst(path) { await ui.go(path); const row = page.locator('table tbody tr').first(); await ui.click((await row.locator('a').count()) ? row.locator('a').first() : row.locator('td').first()); },
     text: (role, name) => page.getByRole(role, { name, exact: false }),
   };
   return ui;

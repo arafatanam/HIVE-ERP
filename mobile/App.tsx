@@ -1,7 +1,7 @@
 // HIVE Field: check in and out at the site, and (for field staff HR has chosen, with their consent) share the
 // location every few minutes while on duty. Everything is checked on the server: the site radius, who is tracked.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import { DEFAULT_SERVER, session, signIn, signOut, status as getStatus, setConsent, check, type Status } from './api';
@@ -49,6 +49,10 @@ function Home({ onOut }: { onOut: () => void }) {
     try { setSt(await getStatus()); } catch (e: any) { setErr(e.message); if (/sign in/i.test(e.message)) onOut(); }
   }, [onOut]);
   useEffect(() => { load(); }, [load]);
+  // Coming back to the app (e.g. after a check-in on the web, or a phone restart) shows the current state.
+  useEffect(() => { const sub = AppState.addEventListener('change', a => { if (a === 'active') load(); }); return () => sub.remove(); }, [load]);
+  const [pulling, setPulling] = useState(false);
+  const pull = async () => { setPulling(true); await load(); setPulling(false); };
   // Keep the background service in step with the server: on while on duty, tracked and consenting; off otherwise.
   useEffect(() => {
     if (!st) return;
@@ -72,7 +76,7 @@ function Home({ onOut }: { onOut: () => void }) {
 
   if (!st) return <ActivityIndicator style={{ marginTop: 80 }} />;
   return (
-    <ScrollView contentContainerStyle={s.body}>
+    <ScrollView contentContainerStyle={s.body} refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} colors={[C.orange]} />}>
       <Text style={s.brand}>H I V E</Text>
       <Text style={s.h1}>Hello, {st.name.split(' ')[0]}</Text>
       {!st.linked && <Text style={s.err}>Your sign-in is not linked to an employee record. Ask HR.</Text>}

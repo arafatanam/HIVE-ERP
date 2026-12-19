@@ -1,12 +1,12 @@
-// Timeline scheduling, shared by the Gantt editor, the PDF and the server (MS Project-style):
-// working days per project (days off are chosen per timeline), durations in working days, finish-to-start
-// predecessors, the critical path, and how many working days an item or the whole project is ahead or behind.
+// Timeline scheduling, shared by the Gantt editor, the PDF and the server: working days per project (days off
+// are chosen per timeline), each item's planned start and end (items may overlap), which items set the
+// finish date, and how many working days an item or the whole project is ahead or behind.
 // Actual work is painted day by day, stored as ranges [[start, end], ...], so an item can stop and resume.
 import { addDays, daysBetween } from './util';
 
 export type Cal = { off: Set<string>; weekly: number[] };
 export type Seg = [string, string];
-export type SRow = Record<string, any> & { planned_start?: string | null; planned_end?: string | null; duration?: number | string | null; predecessors?: string | null; work?: Seg[] | null };
+export type SRow = Record<string, any> & { planned_start?: string | null; planned_end?: string | null; work?: Seg[] | null };
 
 export const cal = (offDays?: string[] | null, weekly?: number[] | null): Cal => ({ off: new Set(offDays ?? []), weekly: weekly ?? [] });
 const dow = (d: string) => new Date(d + 'T00:00:00Z').getUTCDay();
@@ -27,56 +27,10 @@ export function endAfter(c: Cal, start: string, n: number) {
   while (left > 0) { d = addDays(d, 1); if (!isOff(c, d)) left--; }
   return d;
 }
-/** Predecessor row numbers (1-based) from text like "2, 5". */
-export const preds = (s?: string | null) => String(s ?? '').split(/[,\s;]+/).map(Number).filter(n => Number.isInteger(n) && n > 0);
-
-/**
- * Fill in planned dates: an item with predecessors starts on the first working day after the last of them ends,
- * and an item with a duration ends that many working days after its start. Rows are 0-indexed; predecessors 1-based.
- */
-export function schedule<T extends SRow>(rows: T[], c: Cal): T[] {
-  const out = rows.map(r => ({ ...r }));
-  for (let pass = 0; pass < out.length + 1; pass++) {
-    let changed = false;
-    out.forEach((r, i) => {
-      const p = preds(r.predecessors).filter(n => n - 1 !== i && out[n - 1]?.planned_end);
-      let s = d10(r.planned_start);
-      if (p.length) s = nextWork(c, addDays(p.map(n => d10(out[n - 1].planned_end)!).sort().at(-1)!, 1));
-      const dur = Number(r.duration) || 0;
-      const e = s && dur > 0 ? endAfter(c, s, dur) : d10(r.planned_end);
-      if (s !== d10(r.planned_start) || e !== d10(r.planned_end)) { r.planned_start = s; r.planned_end = e; changed = true; }
-    });
-    if (!changed) break;
-  }
-  return out;
-}
-
-/** Rows on the critical path: no working-day slack before the project's planned finish (finish-to-start links). */
-export function critical(rows: SRow[], c: Cal) {
-  const ends = rows.map(r => d10(r.planned_end)).filter(Boolean) as string[];
-  if (!ends.length) return new Set<number>();
-  const finish = ends.sort().at(-1)!;
-  const succ = rows.map((_, i) => rows.map((r, j) => (preds(r.predecessors).includes(i + 1) ? j : -1)).filter(j => j >= 0));
-  const lf = new Map<number, string>();
-  const late = (i: number, seen = new Set<number>()): string => {
-    if (lf.has(i)) return lf.get(i)!;
-    if (seen.has(i)) return finish; // a loop in the links: treat as unconstrained
-    seen.add(i);
-    let v = finish;
-    for (const j of succ[i]) {
-      const r = rows[j]; if (!r.planned_start || !r.planned_end) continue;
-      const dur = workDays(c, d10(r.planned_start)!, d10(r.planned_end)!);
-      // latest start of j = its latest finish less its duration; i must end the working day before
-      let ls = late(j, seen), k = Math.max(dur, 1) - 1;
-      while (k > 0) { ls = addDays(ls, -1); if (!isOff(c, ls)) k--; }
-      let before = addDays(ls, -1); while (isOff(c, before)) before = addDays(before, -1);
-      if (before < v) v = before;
-    }
-    lf.set(i, v); return v;
-  };
-  const crit = new Set<number>();
-  rows.forEach((r, i) => { if (r.planned_end && d10(r.planned_end)! >= late(i)) crit.add(i); });
-  return crit;
+/** Items whose planned end is the project's planned finish: a delay there moves the finish. */
+export function critical(rows: SRow[]) {
+  const finish = rows.map(r => d10(r.planned_end)).filter(Boolean).sort().at(-1);
+  return new Set(rows.flatMap((r, i) => (finish && d10(r.planned_end) === finish ? [i] : [])));
 }
 
 /** Sorted, merged ranges from a set of days. */

@@ -1,6 +1,7 @@
 'use client';
 // The project BOQ editor, as in HIVE Quant: packages, lines from rate analyses or custom items,
 // live totals, analysis breakdowns, the package summary, AIT/VAT, print-and-lock, and exports.
+import Pick, { type PickOpt } from '@/components/Pick';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState, useTransition } from 'react';
 import { boqCalc, lineBreakdown, type AnalysisSnap, type Line } from '@/lib/boq';
@@ -35,6 +36,7 @@ export default function BoqEditor(p: {
   const b = { price_date: p.boq.price_date, vat_pct: header.vat_pct, status: p.boq.status };
   const calc = useMemo(() => boqCalc(ctx, b, sections, lines), [ctx, sections, lines, header.vat_pct]); // eslint-disable-line react-hooks/exhaustive-deps
   const snapBy = useMemo(() => new Map(p.snaps.map(s => [s.id, s])), [p.snaps]);
+  const picks = useMemo<PickOpt[]>(() => [...p.snaps.map(a => ({ id: a.id, label: `${a.code} · ${a.title}`, hint: a.description })), { id: 'custom', label: 'Custom item · own rate, this project only' }], [p.snaps]);
   // What the bill would be at today's prices with the live analyses.
   const now = useMemo(() => {
     if (locked) return null;
@@ -199,11 +201,10 @@ export default function BoqEditor(p: {
                 </table>
               </div>
               {ed && (
-                <form className="addline" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; addLine(raw.id, (f.elements.namedItem('a') as HTMLSelectElement).value); f.reset(); }}>
-                  <label>Add item<select name="a" required defaultValue=""><option value="" disabled>Choose an item</option>
-                    {p.snaps.map(a => <option key={a.id} value={a.id}>{a.code} · {a.title}</option>)}<option value="custom">Custom item · own rate, this project only</option></select></label>
-                  <button className="btn">+ Add item</button>
-                </form>
+                <div className="addline">
+                  <label>Add item: type any word from its code, name or description
+                    <Pick options={picks} value={null} placeholder="e.g. gypsum, ceiling, 12 mm…" onChange={id => id != null && addLine(raw.id, String(id))} /></label>
+                </div>
               )}
             </div>
           );

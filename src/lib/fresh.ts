@@ -181,9 +181,11 @@ export async function seedOneOfEach(q: Q, adminId: number) {
   // Projects
   const s = addDays(t, -20);
   await make('timeline', { project, start_date: s, revision: 0 }, { rows: [
-    { description: 'Site survey and layout', qty: 1, duration: 4, planned_start: s, work: [[s, addDays(s, 2)]] },
-    { description: 'Main works', qty: 1200, duration: 30, predecessors: '1', work: [[addDays(s, 5), addDays(s, 12)]] },
-    { description: 'Handover', qty: 1, duration: 3, predecessors: '2' },
+    { description: 'Site survey and layout', qty: 1, planned_start: s, planned_end: addDays(s, 3), work: [[s, addDays(s, 2)]] },
+    { description: 'Main works', qty: 1200, planned_start: addDays(s, 4), planned_end: addDays(s, 40), work: [[addDays(s, 5), addDays(s, 12)]] },
+    // Runs alongside the main works: items may overlap.
+    { description: 'Electrical and data', qty: 1, planned_start: addDays(s, 10), planned_end: addDays(s, 35), work: [[addDays(s, 12), addDays(s, 14)]] },
+    { description: 'Handover', qty: 1, planned_start: addDays(s, 41), planned_end: addDays(s, 43) },
   ] });
   await make('task', { title: 'Confirm finishes with the client', project, assignee: adminId, due_date: addDays(t, 3) });
 

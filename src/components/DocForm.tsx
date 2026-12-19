@@ -1,5 +1,6 @@
 'use client';
 // The generic document form: header fields, child grids, live totals, save, and the approval-edit remark.
+import Pick, { type PickOpt } from '@/components/Pick';
 import DateInput from '@/components/DateInput';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
@@ -42,9 +43,7 @@ function Input({ f, v, set, opts, small }: { f: FieldDef; v: any; set: (v: any, 
     case 'link': {
       const list = opts[optKey(f)] ?? [];
       return (
-        <select {...common} value={v ?? ''} onChange={e => { const id = e.target.value ? Number(e.target.value) : null; set(id, list.find(o => o.id === id)); }}>
-          <option value="">—</option>{list.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
+        <Pick {...common} options={list as PickOpt[]} value={v} onChange={id => set(id == null ? null : Number(id), list.find(o => o.id === Number(id)))} />
       );
     }
     case 'text': return <textarea {...common} rows={small ? 2 : 3} value={v ?? ''} onChange={e => set(e.target.value)} />;

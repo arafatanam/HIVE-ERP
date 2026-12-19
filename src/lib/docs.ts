@@ -58,8 +58,10 @@ export async function linkOptions(q: Q, dt: Doctype) {
     }
     const t = targetOf(f)!;
     const extra = [...new Set(Object.values(f.fetch ?? {}))].map(c => `, ${ident(c)}`).join('');
+    // The description is searched too, so a word from anywhere in it finds the record.
+    const hint = t.fields.some(x => x.name === 'description') ? ', description AS hint' : '';
     const rows = await q.query(
-      `SELECT id, no, ${ident(t.titleField)} AS title${extra} FROM ${ident(t.table)} ${f.linkFilter ? `WHERE ${f.linkFilter}` : ''} ORDER BY ${t.prefix ? 'no DESC' : t.showNo ? 'no' : ident(t.titleField)} LIMIT 3000`);
+      `SELECT id, no, ${ident(t.titleField)} AS title${extra}${hint} FROM ${ident(t.table)} ${f.linkFilter ? `WHERE ${f.linkFilter}` : ''} ORDER BY ${t.prefix ? 'no DESC' : t.showNo ? 'no' : ident(t.titleField)} LIMIT 3000`);
     out[key] = rows.map(r => ({ ...r, label: titleOf(t, { ...r, [t.titleField]: r.title }) }));
   }
   return out;
@@ -314,7 +316,8 @@ export async function listDocs(q: Q, dt: Doctype, viewer: Viewer, o: ListOpts = 
   const P = (v: unknown) => { params.push(v); return `$${params.length}`; };
   if (o.search?.trim()) {
     const s = P(`%${o.search.trim()}%`);
-    where.push(`(t.no ILIKE ${s} OR t.${ident(dt.titleField)}::text ILIKE ${s})`);
+    const desc = dt.fields.some(f => f.name === 'description') ? ` OR t.description ILIKE ${s}` : '';
+    where.push(`(t.no ILIKE ${s} OR t.${ident(dt.titleField)}::text ILIKE ${s}${desc})`);
   }
   if (o.status) where.push(`t.status = ${P(o.status)}`);
   for (const [k, v] of Object.entries(o.filters ?? {})) {

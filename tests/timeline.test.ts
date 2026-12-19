@@ -13,17 +13,17 @@ beforeAll(async () => {
 }, 60_000);
 
 describe('project timeline', () => {
-  it('schedules from durations and links, paints worked days, and tells the project how late it is', async () => {
+  it('keeps the planned dates as typed (overlaps allowed), paints worked days, and tells the project how late it is', async () => {
     const client = await createDoc(ctx, 'party', { name: 'TL Client', party_type: 'Client' });
     const project = await createDoc(ctx, 'project', { name: 'TL Project', client });
     const s = addDays(today(), -10);
     const id = await createDoc(ctx, 'timeline', { project, start_date: s, weekly_off: [] }, { rows: [
-      { description: 'Survey', duration: 2, planned_start: s },
-      { description: 'Ceiling', duration: 5, predecessors: '1' },
-      ...Array.from({ length: 40 }, (_, i) => ({ description: `Item ${i + 3} with a longer description to wrap`, duration: 3, planned_start: addDays(s, i * 3) })),
+      { description: 'Survey', planned_start: s, planned_end: addDays(s, 1) },
+      { description: 'Ceiling', planned_start: addDays(s, 1), planned_end: addDays(s, 6) },   // overlaps the survey's last day
+      ...Array.from({ length: 40 }, (_, i) => ({ description: `Item ${i + 3} with a longer description to wrap`, planned_start: addDays(s, i * 3), planned_end: addDays(s, i * 3 + 2) })),
     ] });
     const rows = await q.query(`SELECT * FROM timeline_row WHERE parent_id = $1 ORDER BY idx`, [id]);
-    expect(rows[1].planned_start).toBe(addDays(s, 2));
+    expect(rows[1].planned_start).toBe(addDays(s, 1));
     expect(rows[1].planned_end).toBe(addDays(s, 6));
 
     // Survey: worked day 1, a gap, then day 3: done a day late. Ceiling: not started though due.

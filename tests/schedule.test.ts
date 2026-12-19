@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { type SRow, cal, schedule, critical, itemStatus, projectStatus, toSegs, fromSegs, workDays, endAfter } from '@/lib/schedule';
+import { cal, critical, itemStatus, projectStatus, toSegs, fromSegs, workDays, endAfter } from '@/lib/schedule';
 
 // 2026-12-04 and 2026-12-11 are Fridays.
 const c = cal(['2026-12-16'], [5]);   // Fridays off, plus Victory Day
@@ -11,16 +11,14 @@ describe('timeline scheduling', () => {
     expect(workDays(cal(), '2026-12-01', '2026-12-07')).toBe(7);   // nothing off by default
   });
 
-  it('places successors after their predecessors and finds the critical path', () => {
-    const rows = schedule<SRow>([
-      { planned_start: '2026-12-01', duration: 3 },
-      { predecessors: '1', duration: 2 },
-      { planned_start: '2026-12-01', duration: 1 },
-    ] as SRow[], c);
-    expect(rows[0].planned_end).toBe('2026-12-03');
-    expect(rows[1].planned_start).toBe('2026-12-05');   // Friday skipped
-    expect(rows[1].planned_end).toBe('2026-12-06');
-    expect([...critical(rows, c)].sort()).toEqual([0, 1]);
+  it('marks the items that end on the finish date, overlapping or not', () => {
+    const rows = [
+      { planned_start: '2026-12-01', planned_end: '2026-12-10' },
+      { planned_start: '2026-12-03', planned_end: '2026-12-12' },   // overlaps the first
+      { planned_start: '2026-12-05', planned_end: '2026-12-12' },
+    ];
+    expect([...critical(rows)].sort()).toEqual([1, 2]);
+    expect(critical([]).size).toBe(0);
   });
 
   it('paints work with gaps, and says how far ahead or behind', () => {

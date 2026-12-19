@@ -4,7 +4,7 @@ import type { Q } from '@/db';
 import { company } from './core';
 import { newDoc, letterhead, footer, INK, MUTE, ORANGE, SAND, LINE, CREAM } from './boq-export';
 import { addDays, daysBetween, fmtDate, qty, today } from './util';
-import { cal, isOff, fromSegs, critical, projectStatus } from './schedule';
+import { cal, isOff, fromSegs, critical, projectStatus, workDays } from './schedule';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -16,7 +16,7 @@ export async function timelinePdf(q: Q, id: number) {
   if (!t) throw new Error('Timeline not found');
   const rows = await q.query(`SELECT r.*, u.sym AS unit_sym FROM timeline_row r LEFT JOIN unit u ON u.id = r.unit WHERE r.parent_id = $1 ORDER BY r.idx`, [id]);
   const co = await company(q), x = newDoc(co, 'a3', 'landscape'), { doc, F, W, H } = x;
-  const c = cal(t.off_days, t.weekly_off), crit = critical(rows, c), st = projectStatus(rows, c, today());
+  const c = cal(t.off_days, t.weekly_off), crit = critical(rows), st = projectStatus(rows, c, today());
 
   const dates = rows.flatMap(r => [r.planned_start, r.planned_end, r.baseline_start, r.baseline_end]).filter(Boolean).map((d: string) => d.slice(0, 10));
   const first = [t.start_date, ...dates].sort()[0], last = dates.sort().at(-1) ?? first;
@@ -85,7 +85,7 @@ export async function timelinePdf(q: Q, id: number) {
     if (i % 2) { doc.setFillColor(...CREAM); doc.rect(M, y, left, RH, 'F'); }
     days.forEach((d, j) => { if (isOff(c, d)) { doc.setFillColor(...SAND); doc.rect(gx + j * cw, y, cw, RH, 'F'); } });
     doc.setTextColor(...INK); doc.setFont(F, crit.has(i) ? 'bold' : 'normal'); doc.setFontSize(7.5);
-    const vals = [String(i + 1), doc.splitTextToSize(String(r.description ?? ''), cols[1].w - 6)[0], `${r.qty != null ? qty(r.qty) : ''} ${r.unit_sym ?? ''}`.trim(), String(r.duration ?? ''), fmtDate(r.planned_start), fmtDate(r.planned_end)];
+    const vals = [String(i + 1), doc.splitTextToSize(String(r.description ?? ''), cols[1].w - 6)[0], `${r.qty != null ? qty(r.qty) : ''} ${r.unit_sym ?? ''}`.trim(), r.planned_start && r.planned_end ? String(workDays(c, r.planned_start.slice(0, 10), r.planned_end.slice(0, 10))) : '', fmtDate(r.planned_start), fmtDate(r.planned_end)];
     let cx = M;
     vals.forEach((v, k) => { doc.text(v, cx + 3, y + 12); cx += cols[k].w; });
     const span = (a: string | null, b: string | null) => {
@@ -122,7 +122,7 @@ export async function timelinePdf(q: Q, id: number) {
   if (y + 260 > bottom) { doc.addPage(); letterhead(x); y = 110; }
   doc.setFont(F, 'bold'); doc.setFontSize(10); doc.setTextColor(...INK); doc.text('How to read this chart', M, y);
   doc.setFont(F, 'normal'); doc.setFontSize(8.5);
-  const legend: [readonly [number, number, number], string][] = [[[120, 110, 100], 'Planned dates'], [[214, 92, 70], 'Planned, on the critical path (a delay here delays the project)'], [INK, 'Days worked'], [ORANGE, 'Signed baseline'], [SAND, 'Day off for this project']];
+  const legend: [readonly [number, number, number], string][] = [[[120, 110, 100], 'Planned dates'], [[214, 92, 70], 'Planned, ends on the finish date (a delay here delays the project)'], [INK, 'Days worked'], [ORANGE, 'Signed baseline'], [SAND, 'Day off for this project']];
   legend.forEach(([col, label], i) => { doc.setFillColor(...col); doc.rect(M, y + 12 + i * 16, 18, 7, 'F'); doc.text(label, M + 26, y + 18 + i * 16); });
   doc.text('Date row: calendar date with the weekday above it. Project day row (orange): day 1 is the project start.', M, y + 104);
   y += 130;

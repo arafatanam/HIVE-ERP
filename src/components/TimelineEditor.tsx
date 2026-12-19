@@ -1,6 +1,6 @@
 'use client';
 // The project timeline: the Gantt (paint worked days, set days off) and the work items behind it.
-// While a draft, items take a duration in working days and "after items", and the dates follow (MS Project style).
+// While a draft, each item takes its planned start and end; items may overlap. Working days are counted for it.
 // Once the client has it, only worked days and days off change. The client signs the printed PDF; its scan is uploaded.
 import DateInput, { toDmy } from '@/components/DateInput';
 import Gantt, { GanttLegend } from '@/components/Gantt';
@@ -9,7 +9,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { saveDocument } from '@/app/actions';
 import { signTimelineAction } from '@/app/(app)/projects/actions';
 import { today } from '@/lib/util';
-import { cal as mkCal, schedule, critical, itemStatus, projectStatus, aheadBehind, toSegs } from '@/lib/schedule';
+import { cal as mkCal, critical, itemStatus, projectStatus, aheadBehind, toSegs, workDays } from '@/lib/schedule';
 
 type Row = Record<string, any>;
 let seq = 0;
@@ -27,9 +27,8 @@ export default function TimelineEditor({ id, rows: init, start, offDays, weeklyO
   const [busy, start_] = useTransition();
   const P = planEditable, A = progressEditable || planEditable;
   const c = useMemo(() => mkCal(off, weekly), [off, weekly]);
-  // Dates follow durations and links while the plan can change.
-  const shown = useMemo(() => (P ? schedule(rows, c) : rows), [rows, c, P]);
-  const crit = useMemo(() => critical(shown, c), [shown, c]);
+  const shown = rows;
+  const crit = useMemo(() => critical(shown), [shown]);
   const t = today();
   const status = shown.map(r => itemStatus(r, c, t));
   const whole = projectStatus(shown, c, t);
@@ -38,11 +37,11 @@ export default function TimelineEditor({ id, rows: init, start, offDays, weeklyO
   const set = (i: number, k: string, v: any) => { touch(); setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r))); };
   const save = () => start_(async () => {
     setErr('');
-    const res = await saveDocument('timeline', id, { off_days: off, weekly_off: weekly }, { rows: shown.map(({ _k, unit_sym, ...r }) => r) });
+    const res = await saveDocument('timeline', id, { off_days: off, weekly_off: weekly }, { rows: rows.map(({ _k, unit_sym, ...r }) => r) });
     if (!res.ok) setErr(res.error); else { setDirty(false); router.refresh(); }
   });
   const discard = () => { setRows(init.map(r => ({ ...r, _k: `k${++seq}` }))); setOff(offDays); setWeekly(weeklyOff); setDirty(false); };
-  const date = (i: number, k: string, on: boolean) => on ? <DateInput value={shown[i][k]?.slice(0, 10) ?? ''} onChange={v => set(i, k, v)} aria-label={k} style={{ minWidth: 140 }} /> : <div className="ro-cell">{toDmy(shown[i][k])}</div>;
+  const date = (i: number, k: string, on: boolean) => on ? <DateInput value={shown[i][k]?.slice(0, 10) ?? ''} onChange={v => set(i, k, v)} aria-label={k} style={{ minWidth: 168 }} /> : <div className="ro-cell">{toDmy(shown[i][k])}</div>;
 
   return (
     <>
@@ -71,30 +70,29 @@ export default function TimelineEditor({ id, rows: init, start, offDays, weeklyO
         {err && <div className="error-box" style={{ margin: 12 }}>{err}</div>}
         <div className="scroll">
           <table className="grid-table">
-            <thead><tr><th>#</th><th>Description</th><th className="n">Qty</th><th>Unit</th><th className="n" title="Working days">Days</th><th title="Starts after these items finish, e.g. 2, 3">After #</th><th>Planned start</th><th>Planned end</th><th>Status</th>{P && <th />}</tr></thead>
+            <thead><tr><th>#</th><th>Description</th><th className="n">Qty</th><th>Unit</th><th>Planned start</th><th>Planned end</th><th className="n" title="Working days from start to end, days off left out">Working days</th><th>Status</th>{P && <th />}</tr></thead>
             <tbody>
               {shown.map((r, i) => {
-                const s = status[i], linked = !!String(r.predecessors ?? '').trim();
+                const s = status[i], ps = r.planned_start?.slice(0, 10), pe = r.planned_end?.slice(0, 10);
                 return (
                   <tr key={r._k}>
                     <td className="rownum">{i + 1}</td>
                     <td style={{ minWidth: 240 }}>{P ? <textarea rows={2} value={r.description ?? ''} onChange={e => set(i, 'description', e.target.value)} aria-label="Description" /> : <div className="ro-cell">{r.description}</div>}</td>
                     <td>{P ? <input inputMode="decimal" style={{ width: 80, textAlign: 'right' }} value={r.qty ?? ''} onChange={e => set(i, 'qty', e.target.value)} aria-label="Qty" /> : <div className="ro-cell n">{r.qty}</div>}</td>
                     <td>{P ? <select value={r.unit ?? ''} onChange={e => set(i, 'unit', e.target.value ? Number(e.target.value) : null)} aria-label="Unit"><option value="">—</option>{units.map(u => <option key={u.id} value={u.id}>{u.sym}</option>)}</select> : <div className="ro-cell">{r.unit_sym}</div>}</td>
-                    <td>{P ? <input inputMode="numeric" style={{ width: 60, textAlign: 'right' }} value={r.duration ?? ''} onChange={e => set(i, 'duration', e.target.value.replace(/\D/g, '') || null)} aria-label="Duration in working days" /> : <div className="ro-cell n">{r.duration}</div>}</td>
-                    <td>{P ? <input style={{ width: 70 }} value={r.predecessors ?? ''} onChange={e => set(i, 'predecessors', e.target.value)} placeholder="—" aria-label="After items" /> : <div className="ro-cell">{r.predecessors}</div>}</td>
-                    <td>{date(i, 'planned_start', P && !linked)}</td><td>{date(i, 'planned_end', P && !r.duration)}</td>
-                    <td className="ro-cell small" style={{ whiteSpace: 'nowrap' }}>{s ? `${s.done ? 'Done · ' : s.worked ? `${s.worked}/${s.planned} days · ` : ''}${aheadBehind(s.behind)}` : ''}{crit.has(i) && <div className="help">critical path</div>}</td>
+                    <td>{date(i, 'planned_start', P)}</td><td>{date(i, 'planned_end', P)}</td>
+                    <td className="ro-cell n">{ps && pe ? (pe < ps ? <span className="err">End is before start</span> : workDays(c, ps, pe)) : ''}</td>
+                    <td className="ro-cell small" style={{ whiteSpace: 'nowrap' }}>{s ? `${s.done ? 'Done · ' : s.worked ? `${s.worked}/${s.planned} days · ` : ''}${aheadBehind(s.behind)}` : ''}{crit.has(i) && <div className="help">sets the finish date</div>}</td>
                     {P && <td><button className="icon" data-act="delRow" onClick={() => { touch(); setRows(rs => rs.filter((_, j) => j !== i)); }} aria-label="Remove row">✕</button></td>}
                   </tr>
                 );
               })}
-              {!rows.length && <tr><td colSpan={10} className="empty">No work items yet.</td></tr>}
+              {!rows.length && <tr><td colSpan={9} className="empty">No work items yet.</td></tr>}
             </tbody>
           </table>
         </div>
-        {P && <footer><button className="btn sm" onClick={() => { touch(); const last = shown.at(-1); setRows(rs => [...rs, { _k: `k${++seq}`, description: '', duration: 1, predecessors: last ? String(rs.length) : '', planned_start: last?.planned_end ?? start ?? today() }]); }}>+ Add work item</button>
-          <span className="help">Give each item its length in working days and, if it waits for others, their numbers in “After #”: the dates follow.</span></footer>}
+        {P && <footer><button className="btn sm" onClick={() => { touch(); const last = shown.at(-1); const d = last?.planned_end?.slice(0, 10) ?? start ?? today(); setRows(rs => [...rs, { _k: `k${++seq}`, description: '', planned_start: d, planned_end: d }]); }}>+ Add work item</button>
+          <span className="help">Give each item its planned start and end. Items can overlap, and days off are left out of the working days.</span></footer>}
       </div>
       <div className="savebar" hidden={!dirty}>
         <span>Unsaved changes</span>

@@ -2,7 +2,7 @@
 import { UserError, type Doctype } from './types';
 import type { Row } from '@/db';
 import { data, text, int, float, currency, percent, date, check, select, link, unit, user, client, json, project as projectLink } from './fields';
-import { cal, schedule, toSegs, fromSegs, itemStatus, projectStatus } from '@/lib/schedule';
+import { cal, toSegs, fromSegs, itemStatus, projectStatus } from '@/lib/schedule';
 import { createDoc } from '@/lib/docs';
 import { company, notify } from '@/lib/core';
 import { today } from '@/lib/util';
@@ -74,7 +74,7 @@ export const project: Doctype = {
 };
 
 export const TIMELINE_STATUSES = ['Draft', 'Sent for signature', 'Signed', 'Superseded'];
-const PLAN = ['description', 'qty', 'unit', 'planned_start', 'planned_end', 'duration', 'predecessors'];
+const PLAN = ['description', 'qty', 'unit', 'planned_start', 'planned_end'];
 
 export const timeline: Doctype = {
   key: 'timeline', table: 'timeline', label: 'Timeline', plural: 'Timelines (Gantt)', module: 'projects', prefix: 'TL', titleField: 'title', editor: '/projects/timeline/',
@@ -98,8 +98,6 @@ export const timeline: Doctype = {
     text('description', 'Description', { required: true }),
     float('qty', 'Qty'),
     unit(),
-    int('duration', 'Duration (working days)'),
-    data('predecessors', 'After items (#)'),
     date('planned_start', 'Planned start', { required: true }),
     date('planned_end', 'Planned end', { required: true }),
     json('work', 'Days worked'),
@@ -116,7 +114,6 @@ export const timeline: Doctype = {
     if (!d.title) d.title = p?.name ?? 'Timeline';
     if (d.revision == null) d.revision = 0;
     const c = cal(d.off_days, d.weekly_off);
-    if (!old || old.status === 'Draft') d.rows = schedule(d.rows as Row[], c);
     for (const r of d.rows as Row[]) {
       if (r.planned_end < r.planned_start) throw new UserError(`"${String(r.description).slice(0, 40)}": the planned end is before the start.`);
       r.work = toSegs(fromSegs(r.work));
@@ -156,7 +153,7 @@ export const timeline: Doctype = {
     { key: 'revise', label: 'Revise timeline (client signs again)', input: { label: 'What changed in the requirements?', required: true },
       show: d => d.status === 'Signed',
       async run(ctx, d, reason) {
-        const rows = await ctx.q.query(`SELECT description, qty, unit, duration, predecessors, planned_start, planned_end, work FROM timeline_row WHERE parent_id = $1 ORDER BY idx`, [d.id]);
+        const rows = await ctx.q.query(`SELECT description, qty, unit, planned_start, planned_end, work FROM timeline_row WHERE parent_id = $1 ORDER BY idx`, [d.id]);
         const id = await createDoc(ctx, 'timeline', { project: d.project, title: d.title, start_date: d.start_date, revision: Number(d.revision) + 1, reason, previous: d.id, off_days: d.off_days, weekly_off: d.weekly_off }, { rows });
         return `/projects/timeline/${id}`;
       } },

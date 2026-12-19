@@ -96,7 +96,7 @@ export default function Gantt({ rows, start, cal, status, crit, paintable, offEd
                 <td className="fix" title={r.description}>
                   <div className="gi"><span className="mute">{i + 1}</span><span className="gd">{r.description}</span></div>
                   {s && <span className={`gs ${s.done ? 'done' : s.behind > 0 ? 'late' : s.behind < 0 ? 'early' : ''}`}>{s.done ? '✓ ' : ''}{s.behind > 0 ? `${s.behind}d behind` : s.behind < 0 ? `${-s.behind}d ahead` : s.done ? 'on time' : ''}</span>}
-                  {crit.has(i) && <span className="gs crit" title="On the critical path: any delay here delays the project">critical</span>}
+                  {crit.has(i) && <span className="gs crit" title="Ends on the project's finish date: any delay here delays the project">sets finish</span>}
                 </td>
                 <td className="fix2">{r.qty != null && r.qty !== '' ? fmtQty(r.qty) : ''} {r.unit_sym ?? ''}</td>
                 {days.map(d => {
@@ -121,7 +121,7 @@ export default function Gantt({ rows, start, cal, status, crit, paintable, offEd
 export const GanttLegend = () => (
   <div className="legend">
     <span><i style={{ background: 'var(--line2)' }} />Planned</span>
-    <span><i style={{ background: 'var(--line2)', outline: '1.5px solid var(--red)' }} />Planned, critical path</span>
+    <span><i style={{ background: 'var(--line2)', outline: '1.5px solid var(--red)' }} />Planned, sets the finish date</span>
     <span><i style={{ background: 'var(--ink2)' }} />Worked</span>
     <span><i style={{ background: 'var(--red)' }} />Worked past the planned end</span>
     <span><i style={{ background: 'var(--orange)', height: 2 }} />Signed baseline</span>

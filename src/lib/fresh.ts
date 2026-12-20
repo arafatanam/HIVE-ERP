@@ -145,7 +145,7 @@ export async function seedOneOfEach(q: Q, adminId: number) {
   const dept = await make('department', { name: 'Projects' });
   const desig = await make('designation', { name: 'Site engineer' });
   const emp = await make('employee', { code: 'E001', full_name: 'Sample Employee', department: dept, designation: desig, joining_date: '2026-01-01',
-    basic: 30000, house_rent: 15000, medical: 3000, conveyance: 2000, payment_mode: 'Bank', track_location: true });
+    basic: 30000, house_rent: 15000, medical: 3000, conveyance: 2000, payment_mode: 'Bank' });
 
   // Sales
   const client = await make('party', { name: 'Sample Client Ltd.', party_type: 'Client', phone: '01700000001' });

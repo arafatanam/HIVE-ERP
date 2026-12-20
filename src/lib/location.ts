@@ -1,4 +1,4 @@
-// Check-in, check-out and on-duty location pings, matched against the office, stores and project sites.
+// Check-in and check-out locations, matched against the office, stores and project sites.
 import type { Q, Row } from '@/db';
 import { company } from './core';
 import { UserError } from '@/doctypes/types';
@@ -42,22 +42,16 @@ const dhakaTime = (iso: string) => new Date(Date.parse(iso) + 6 * 3600_000).toIS
 
 export interface Fix { lat: number; lng: number; accuracy?: number | null; note?: string | null; at?: string | null }
 
-export async function recordLocation(q: Q, userId: number, kind: 'in' | 'out' | 'ping', f: Fix) {
+export async function recordLocation(q: Q, userId: number, kind: 'in' | 'out', f: Fix) {
   if (!Number.isFinite(f.lat) || !Number.isFinite(f.lng) || Math.abs(f.lat) > 90 || Math.abs(f.lng) > 180) throw new UserError('The location is not valid.');
-  const u = await q.one(`SELECT u.employee_id, e.track_location, e.consent_on FROM users u LEFT JOIN employee e ON e.id = u.employee_id WHERE u.id = $1`, [userId]);
+  const u = await q.one(`SELECT u.employee_id FROM users u WHERE u.id = $1`, [userId]);
   if (!u?.employee_id) throw new UserError('Your sign-in is not linked to an employee record. Ask HR to link it.');
-  if (kind === 'ping' && !(u.track_location && u.consent_on)) throw new UserError('Location tracking is off for you.');
-  if (kind === 'ping' && !(await q.one(`SELECT 1 FROM attendance WHERE employee = $1 AND date = $2 AND check_in IS NOT NULL AND check_out IS NULL`, [u.employee_id, today()])))
-    throw new UserError('Not on duty: locations are only shared between check-in and check-out.');
-  // Check-in and check-out only count inside one of the person's sites (pings are recorded wherever they are).
-  const site = kind === 'ping' ? await nearest(q, f.lat, f.lng) : nearestOf(await allowedSites(q, userId), f.lat, f.lng);
-  if (kind !== 'ping' && site && !site.inside) throw new UserError(`You are ${Math.round(site.distance)} m from ${site.name}. Check ${kind} within ${site.radius} m of the site.`);
-  // The phone app queues points while offline and sends their real time (up to a day old).
-  const stamp = kind === 'ping' && f.at && Date.parse(f.at) > Date.now() - 86400_000 && Date.parse(f.at) <= Date.now() + 60_000 ? new Date(f.at).toISOString() : null;
-  const now = stamp ?? new Date().toISOString(), day = today();
+  // Check-in and check-out only count inside one of the person's sites.
+  const site = nearestOf(await allowedSites(q, userId), f.lat, f.lng);
+  if (site && !site.inside) throw new UserError(`You are ${Math.round(site.distance)} m from ${site.name}. Check ${kind} within ${site.radius} m of the site.`);
+  const now = new Date().toISOString(), day = today();
   await q.query(`INSERT INTO location_pings (user_id, employee_id, at, kind, lat, lng, accuracy, site_id, site_kind, inside, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [userId, u.employee_id, now, kind, f.lat, f.lng, f.accuracy ?? null, site?.id ?? null, site?.kind ?? null, site?.inside ?? null, f.note ?? null]);
-  if (kind === 'ping') return { site };
   const where = site ? `${site.name}${site.inside ? '' : ` (${Math.round(site.distance)} m away)`}` : 'Unknown place';
   if (kind === 'in') {
     const c = await company(q);

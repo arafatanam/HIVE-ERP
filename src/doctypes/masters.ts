@@ -184,8 +184,6 @@ export const employee: Doctype = {
     select('payment_mode', 'Paid by', PAY_MODES.slice(0, 2), { default: 'Bank', section: 'Payment' }),
     data('bank_name', 'Bank'),
     data('bank_account', 'Bank account number'),
-    check('track_location', 'Field staff: track location on duty', { section: 'Location tracking' }),
-    date('consent_on', 'Consent to tracking given on', { readOnly: true }),
     date('left_on', 'Left on', { readOnly: true }),
   ],
   validate(_c, d) { d.no = String(d.code).trim().toUpperCase(); },

@@ -18,7 +18,7 @@ export default async function Api() {
           <li><code>GET /api/v1/&lt;type&gt;?q=&amp;status=&amp;page=</code> lists documents (types: lead, project, purchase_order, voucher …)</li>
           <li><code>GET /api/v1/&lt;type&gt;/&lt;id&gt;</code> one document with its rows; <code>POST /api/v1/&lt;type&gt;</code> creates; <code>PATCH …/&lt;id&gt;</code> updates</li>
           <li><code>POST /api/v1/&lt;type&gt;/&lt;id&gt;/&lt;action&gt;</code> runs an action: <code>_submit</code>, <code>_approve</code>, <code>_reject</code> …</li>
-          <li><code>POST /api/sync/inbound</code> books vouchers from the accounting software; <code>POST /api/mobile/in|out|ping</code> records check-ins</li>
+          <li><code>POST /api/sync/inbound</code> books vouchers from the accounting software</li>
         </ul>
       </div>
     </div>

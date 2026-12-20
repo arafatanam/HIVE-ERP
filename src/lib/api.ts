@@ -15,12 +15,6 @@ export async function apiUser(req: Request): Promise<SessionUser | null> {
     const k = await q.one(`UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 AND NOT revoked RETURNING user_id`, [sha256(m[1])]);
     return k?.user_id ? loadUser(k.user_id) : null;
   }
-  // The phone app signs in at /api/mobile/login and sends its session token.
-  const s = /^Bearer\s+(hs_[A-Za-z0-9_-]{20,})$/.exec(h.trim());
-  if (s) {
-    const r = await (await db()).one(`SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()`, [sha256(s[1].slice(3))]);
-    return r?.user_id ? loadUser(r.user_id) : null;
-  }
   return currentUser();
 }
 

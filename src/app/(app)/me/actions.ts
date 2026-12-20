@@ -1,5 +1,5 @@
 'use server';
-// Self-service for every employee, whatever their module rights: check in and out, tracking consent, leave and movement.
+// Self-service for every employee, whatever their module rights: check in and out, leave and movement.
 import { revalidatePath } from 'next/cache';
 import { act, type Result } from '@/lib/server';
 import { recordLocation, type Fix } from '@/lib/location';
@@ -8,20 +8,10 @@ import { UserError } from '@/doctypes/types';
 import { audit } from '@/lib/core';
 import { today } from '@/lib/util';
 
-export async function checkInOut(kind: 'in' | 'out' | 'ping', fix: Fix): Promise<Result<{ where: string | null; inside: boolean | null }>> {
+export async function checkInOut(kind: 'in' | 'out', fix: Fix): Promise<Result<{ where: string | null; inside: boolean | null }>> {
   const r = await act(async ({ q, user }) => {
     const { site } = await recordLocation(q, user.id, kind, fix);
     return { where: site?.name ?? null, inside: site?.inside ?? null };
-  });
-  if (kind !== 'ping') revalidatePath('/m');
-  return r;
-}
-
-export async function setConsent(on: boolean): Promise<Result<void>> {
-  const r = await act(async ({ q, user, me }) => {
-    if (!me.employee_id) throw new UserError('Your sign-in is not linked to an employee record.');
-    await q.query(`UPDATE employee SET consent_on = $1 WHERE id = $2`, [on ? today() : null, me.employee_id]);
-    await audit(q, user.id, 'employee', me.employee_id, 'consent', on ? 'Agreed to on-duty location tracking' : 'Withdrew consent to location tracking');
   });
   revalidatePath('/m');
   return r;

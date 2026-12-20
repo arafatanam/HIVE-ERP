@@ -29,7 +29,7 @@ export async function seedDemo(q: Q, quant: { SEED: any; SEED_UNITS: any[]; SEED
     const full = `Demo ${r.name}`;
     const emp = await createDoc(ctx, 'employee', {
       code: `E${String(i + 1).padStart(3, '0')}`, full_name: full, department: dept, designation: desig, joining_date: '2025-01-01',
-      basic: 30000, house_rent: 15000, medical: 3000, conveyance: 2000, payment_mode: 'Bank', track_location: r.name === 'Site engineer',
+      basic: 30000, house_rent: 15000, medical: 3000, conveyance: 2000, payment_mode: 'Bank',
     });
     const u = await q.one(`INSERT INTO users (username, full_name, password_hash, roles, employee_id) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
       [username, full, hashPassword(password), [r.name, ...(r.name === 'Employee' ? [] : ['Employee'])], emp]);

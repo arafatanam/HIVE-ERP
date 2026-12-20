@@ -456,3 +456,9 @@ tbody tr > td:not(:first-child) :is(a[href], button, input, select, textarea, la
 .pick-list li.on { background: var(--sand); }
 .pick-list li.mute { cursor: default; color: var(--mute); }
 .pick-list small { display: block; color: var(--mute); font-size: 12.5px; margin-top: 2px; }
+
+/* Add-to-home-screen banner on phones */
+.install { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; display: flex; gap: 12px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; box-shadow: 0 10px 30px rgba(22,16,12,.18); }
+.install img { border-radius: 10px; flex: none; }
+.install p { margin: 4px 0 10px; font-size: 14px; color: var(--ink2); }
+.install-btns { display: flex; gap: 8px; }
